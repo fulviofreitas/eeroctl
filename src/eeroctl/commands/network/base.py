@@ -87,7 +87,9 @@ def network_group(ctx: click.Context) -> None:
 def network_list(ctx: click.Context, output: Optional[str]) -> None:
     """List all networks.
 
-    Shows all networks associated with your account.
+    Shows the networks you own followed by the networks you administer
+    through eero Multi-Admin. The first network listed is the one picked
+    by default when no preferred network is set.
     """
     cli_ctx = apply_options(ctx, output=output)
     console = cli_ctx.console

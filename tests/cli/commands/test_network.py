@@ -126,6 +126,54 @@ class TestNetworkList:
         assert "Home Network" in result.output or "net_1" in result.output
 
     @patch("eeroctl.commands.network.base.run_with_client")
+    def test_network_list_includes_multi_admin_networks_after_owned(
+        self, mock_run_with_client, runner
+    ):
+        """eero-api 8.4.2 appends Multi-Admin networks (from /account) after the
+        owned ones; `network list` shows both, owned first, and fetches each."""
+        listing = {
+            "meta": {"code": 200},
+            "data": {
+                "networks": {
+                    "count": 2,
+                    "data": [
+                        {"url": "/2.2/networks/owned1", "name": "Home"},
+                        {"url": "/2.2/networks/admin9", "name": "Parents"},
+                    ],
+                }
+            },
+        }
+
+        def detail(net_id, name):
+            return {"meta": {"code": 200}, "data": {"url": f"/2.2/networks/{net_id}", "name": name}}
+
+        mock_client = AsyncMock()
+        mock_client.get_networks = AsyncMock(return_value=listing)
+        mock_client.get_network = AsyncMock(
+            side_effect=[detail("owned1", "Home"), detail("admin9", "Parents")]
+        )
+
+        async def run_func(func):
+            await func(mock_client)
+
+        mock_run_with_client.side_effect = run_func
+
+        result = runner.invoke(cli, ["--output", "json", "network", "list"])
+
+        assert result.exit_code == 0, result.output
+        names = [n["name"] for n in json.loads(result.output)["data"]]
+        assert names == ["Home", "Parents"]
+        assert [c.args[0] for c in mock_client.get_network.await_args_list] == [
+            "owned1",
+            "admin9",
+        ]
+
+    def test_network_list_help_mentions_multi_admin(self, runner):
+        result = runner.invoke(cli, ["network", "list", "--help"])
+
+        assert "Multi-Admin" in result.output
+
+    @patch("eeroctl.commands.network.base.run_with_client")
     def test_network_list_empty(self, mock_run_with_client, runner):
         """Test network list with no networks."""
         empty_response = {
