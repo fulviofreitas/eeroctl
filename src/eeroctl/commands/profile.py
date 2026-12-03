@@ -806,7 +806,9 @@ def apps_list(
                     )
                 except EeroException as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
@@ -879,7 +881,7 @@ async def _update_blocked_apps(
             raw_apps = await client.get_dns_policy_applications(target["id"], cli_ctx.network_id)
         except EeroException as e:
             if isinstance(e, EeroPremiumRequiredException):
-                console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                cli_ctx.err_console.print("[yellow]This feature requires Eero Plus[/yellow]")
                 sys.exit(ExitCode.PREMIUM_REQUIRED)
             raise
 
@@ -916,7 +918,7 @@ async def _write_blocked_apps(
             )
         except EeroException as e:
             if isinstance(e, EeroPremiumRequiredException):
-                cli_ctx.console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                cli_ctx.err_console.print("[yellow]This feature requires Eero Plus[/yellow]")
                 sys.exit(ExitCode.PREMIUM_REQUIRED)
             cli_ctx.console.print(f"[red]✗[/red] Error {action}ing apps: {e}")
             sys.exit(ExitCode.GENERIC_ERROR)
@@ -1691,7 +1693,9 @@ def profile_dns_allow(
                     )
                 except EeroException as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
@@ -1775,7 +1779,9 @@ def profile_dns_block(
                     )
                 except EeroException as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
@@ -1855,7 +1861,7 @@ async def _read_profile_dns_policies(
     try:
         raw = await client.get_profile_dns_policies(profile_id, cli_ctx.network_id)
     except EeroPremiumRequiredException:
-        cli_ctx.console.print("[yellow]This feature requires Eero Plus[/yellow]")
+        cli_ctx.err_console.print("[yellow]This feature requires Eero Plus[/yellow]")
         sys.exit(ExitCode.PREMIUM_REQUIRED)
     return extract_data(raw) if isinstance(raw, dict) else raw
 
@@ -2080,7 +2086,9 @@ def profile_dns_filters_set(
                             target["id"], body or dict(desired), cli_ctx.network_id
                         )
                     except EeroPremiumRequiredException:
-                        cli_ctx.console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
 
             wanted: Dict[str, Optional[bool]] = dict(desired)

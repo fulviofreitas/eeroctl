@@ -152,9 +152,14 @@ class TestFiltersShow:
             get_network=_network(None),
         )
 
-        result = _invoke(runner, mock_client, ["profile", "dns", "filters", "show", "Kids"])
+        result = _invoke(
+            runner, mock_client, ["--output", "json", "profile", "dns", "filters", "show", "Kids"]
+        )
 
         assert result.exit_code == ExitCode.PREMIUM_REQUIRED
+        # The notice is diagnostic: stderr only, so `--output json` stdout stays parseable.
+        assert "requires Eero Plus" in result.stderr
+        assert result.stdout == ""
 
     def test_profile_not_found(self, runner: CliRunner) -> None:
         mock_client = _client(get_profiles={"meta": {"code": 200}, "data": []})
@@ -300,3 +305,5 @@ class TestFiltersSet:
         result = self._set(runner, mock_client, "--enable", "block_social_content", "-y")
 
         assert result.exit_code == ExitCode.PREMIUM_REQUIRED
+        assert "requires Eero Plus" in result.stderr
+        assert "requires Eero Plus" not in result.stdout
