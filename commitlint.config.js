@@ -26,8 +26,8 @@ module.exports = {
         'chore',    // Maintenance tasks
         'ci',       // CI/CD changes
         'build',    // Build system changes
-        'revert',   // Reverting a previous commit
-      ],
+        'revert'    // Reverting a previous commit
+      ]
     ],
     
     // Type must be lowercase
@@ -53,9 +53,9 @@ module.exports = {
     'body-max-line-length': [2, 'always', 200],
     
     // Footer max line length
-    'footer-max-line-length': [2, 'always', 200],
+    'footer-max-line-length': [2, 'always', 200]
   },
   
   // Help message displayed on validation failure
-  helpUrl: 'https://www.conventionalcommits.org/',
+  helpUrl: 'https://www.conventionalcommits.org/'
 };
