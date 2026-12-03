@@ -162,7 +162,7 @@ class TestSQM:
         still issues the write instead of skipping it as a no-op.
         """
         return _make_mock_client(
-            get_sqm_settings={"meta": {"code": 200}, "data": {"enabled": False}},
+            get_sqm_settings={"meta": {"code": 200}, "data": {"sqm": False}},
             set_sqm=_OK_RESPONSE,
         )
 
@@ -170,7 +170,7 @@ class TestSQM:
     def mock_client_false(self) -> MagicMock:
         """Mock client returning truthy response for set_sqm (disable path)."""
         return _make_mock_client(
-            get_sqm_settings={"meta": {"code": 200}, "data": {"enabled": True}},
+            get_sqm_settings={"meta": {"code": 200}, "data": {"sqm": True}},
             set_sqm=_OK_RESPONSE,
         )
 
@@ -202,31 +202,42 @@ class TestSQM:
         mock_client_false.set_sqm.assert_called_once_with(False, NID)
         assert result.exit_code == 0
 
-    def test_sqm_enable_is_now_high_risk_and_requires_reboot_phrase(
+    def test_sqm_enable_is_a_plain_yes_no_prompt(
         self, runner: CliRunner, mock_client_true: MagicMock
     ):
-        """SQM was lifted from MEDIUM to HIGH mesh-reboot (migration plan Q3)."""
+        """`set_sqm` is live-verified with no observed reboot since eero-api
+        8.4.3, so SQM moved from the HIGH/REBOOT tier to a MEDIUM Y/N prompt."""
         with patch(
             "eeroctl.commands.network.sqm.run_with_client",
             side_effect=_make_run_with_client(mock_client_true),
         ):
             result = runner.invoke(
-                cli, ["--network-id", NID, "network", "sqm", "enable"], input="REBOOT\n"
+                cli, ["--network-id", NID, "network", "sqm", "enable"], input="y\n"
             )
 
-        assert "REBOOT" in result.output
         assert result.exit_code == 0
+        assert "REBOOT" not in result.output
         mock_client_true.set_sqm.assert_called_once_with(True, NID)
 
-    def test_sqm_enable_force_still_warns_about_the_reboot(
+    def test_sqm_enable_declined_does_not_write(
         self, runner: CliRunner, mock_client_true: MagicMock
     ):
-        """--force skips the prompt but not the reboot warning.
+        with patch(
+            "eeroctl.commands.network.sqm.run_with_client",
+            side_effect=_make_run_with_client(mock_client_true),
+        ):
+            result = runner.invoke(
+                cli, ["--network-id", NID, "network", "sqm", "enable"], input="n\n"
+            )
 
-        The warning must land on stderr -- not stdout, which stays clean
-        for ``--output json | jq`` even on write commands -- so the streams
-        are checked separately rather than via the combined ``.output``.
-        """
+        assert result.exit_code != 0
+        mock_client_true.set_sqm.assert_not_called()
+
+    def test_sqm_enable_prints_no_reboot_or_unverified_warning(
+        self, runner: CliRunner, mock_client_true: MagicMock
+    ):
+        """Verified, non-reboot write: neither the mesh-reboot warning nor the
+        unverified-write note is printed (on either stream)."""
         with patch(
             "eeroctl.commands.network.sqm.run_with_client",
             side_effect=_make_run_with_client(mock_client_true),
@@ -236,8 +247,49 @@ class TestSQM:
             )
 
         assert result.exit_code == 0
-        assert "reboots every eero" in result.stderr
-        assert "reboots every eero" not in result.stdout
+        assert "reboots every eero" not in result.output
+        assert "has not been verified" not in result.output
+
+    @pytest.mark.parametrize(
+        ("data", "expected"),
+        [
+            ({"sqm": True}, "Yes"),
+            ({"sqm": False}, "No"),
+            ({"name": "home"}, "Unknown"),  # field absent: never guessed either way
+            ({"sqm": "yes"}, "Unknown"),
+        ],
+    )
+    def test_sqm_show_reads_the_network_sqm_field(
+        self, runner: CliRunner, data: dict, expected: str
+    ):
+        """`get_sqm_settings` returns the network envelope; state is `data.sqm`."""
+        mock_client = _make_mock_client(get_sqm_settings={"meta": {"code": 200}, "data": data})
+        with patch(
+            "eeroctl.commands.network.sqm.run_with_client",
+            side_effect=_make_run_with_client(mock_client),
+        ):
+            result = runner.invoke(cli, ["--network-id", NID, "network", "sqm", "show"])
+
+        assert result.exit_code == 0
+        assert f"Enabled: {expected}" in _plain(result.output)
+
+    def test_sqm_show_json_is_only_the_sqm_state(self, runner: CliRunner):
+        """JSON output projects the network envelope down to `{"enabled": bool}`."""
+        import json
+
+        mock_client = _make_mock_client(
+            get_sqm_settings={"meta": {"code": 200}, "data": {"sqm": True, "name": "home"}}
+        )
+        with patch(
+            "eeroctl.commands.network.sqm.run_with_client",
+            side_effect=_make_run_with_client(mock_client),
+        ):
+            result = runner.invoke(
+                cli, ["--output", "json", "--network-id", NID, "network", "sqm", "show"]
+            )
+
+        assert result.exit_code == 0
+        assert json.loads(result.stdout)["data"] == {"enabled": True}
 
 
 # ---------------------------------------------------------------------------
@@ -1290,18 +1342,18 @@ class TestSkipUnchangedAndReadCommandHints:
     # -- network sqm enable ---------------------------------------------
 
     def test_sqm_enable_already_configured_skips_the_write(self, runner: CliRunner):
-        """Confirmed via the typed REBOOT phrase, not --force: --force also
-        forces write_if_changed to write regardless of skip-unchanged (its
+        """Confirmed via a plain Y, not --force: --force also forces
+        write_if_changed to write regardless of skip-unchanged (its
         documented contract), which would mask the skip path this test
-        exists to cover."""
+        exists to cover. The state is read from the network's `sqm` field."""
         mock_client = _make_sdk_client(
-            get_sqm_settings={"meta": {"code": 200}, "data": {"enabled": True}},
+            get_sqm_settings={"meta": {"code": 200}, "data": {"sqm": True}},
             set_sqm=_OK_RESPONSE,
         )
 
         with patch("eeroctl.utils.EeroClient", return_value=mock_client):
             result = runner.invoke(
-                cli, ["--network-id", NID, "network", "sqm", "enable"], input="REBOOT\n"
+                cli, ["--network-id", NID, "network", "sqm", "enable"], input="y\n"
             )
 
         assert result.exit_code == 0
@@ -1312,7 +1364,7 @@ class TestSkipUnchangedAndReadCommandHints:
 
     def test_sqm_enable_changed_state_writes_and_hints_read_command(self, runner: CliRunner):
         mock_client = _make_sdk_client(
-            get_sqm_settings={"meta": {"code": 200}, "data": {"enabled": False}},
+            get_sqm_settings={"meta": {"code": 200}, "data": {"sqm": False}},
             set_sqm=_OK_RESPONSE,
         )
 
@@ -1409,18 +1461,19 @@ class TestSkipUnchangedAndReadCommandHints:
 
     # -- --force placement stream isolation (item 2) ---------------------
 
-    def test_sqm_enable_force_warning_is_on_stderr_stdout_clean(self, runner: CliRunner):
+    def test_mesh_write_force_warning_is_on_stderr_stdout_clean(self, runner: CliRunner):
         """--force skips the prompt but not the reboot warning -- and the
         warning must be on stderr, not stdout (so `--output json | jq`
-        keeps working on any command that also prints structured data)."""
+        keeps working on any command that also prints structured data).
+        Uses wpa3, a mesh-reboot write (SQM no longer is one)."""
         mock_client = _make_sdk_client(
-            get_sqm_settings={"meta": {"code": 200}, "data": {"enabled": False}},
-            set_sqm=_OK_RESPONSE,
+            get_security_settings={"meta": {"code": 200}, "data": {"wpa3": False}},
+            set_wpa3=_OK_RESPONSE,
         )
 
         with patch("eeroctl.utils.EeroClient", return_value=mock_client):
             result = runner.invoke(
-                cli, ["--network-id", NID, "network", "sqm", "enable", "--force"]
+                cli, ["--network-id", NID, "network", "security", "wpa3", "enable", "--force"]
             )
 
         assert result.exit_code == 0
@@ -1440,7 +1493,7 @@ class TestSkipUnchangedAndReadCommandHints:
         import json
 
         mock_client = _make_sdk_client(
-            get_sqm_settings={"meta": {"code": 200}, "data": {"enabled": False}},
+            get_sqm_settings={"meta": {"code": 200}, "data": {"sqm": False}},
             set_sqm=_OK_RESPONSE,
         )
 
