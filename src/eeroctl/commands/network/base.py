@@ -17,6 +17,7 @@ from typing import Literal, Optional
 
 import click
 from eero import EeroClient
+from eero.exceptions import EeroException
 from rich.panel import Panel
 from rich.table import Table
 
@@ -116,8 +117,10 @@ def network_list(ctx: click.Context, output: Optional[str]) -> None:
                             detail_response = await client.get_network(net_id)
                         detailed_net = extract_network(detail_response)
                         detailed_networks.append(detailed_net)
-                    except Exception:
-                        # Fall back to minimal data if detail fetch fails
+                    except EeroException:
+                        # Fall back to minimal data if detail fetch fails (the SDK
+                        # maps every transport failure to an EeroException;
+                        # extract_network cannot raise on the dict envelope it returns)
                         detailed_networks.append(net)
                 else:
                     detailed_networks.append(net)
@@ -206,7 +209,10 @@ def network_use(ctx: click.Context, network_id: str) -> None:
                     f"[bold green]Preferred network set to '{net.get('name')}' "
                     f"({network_id})[/bold green]"
                 )
-            except Exception as e:
+            except (EeroException, AttributeError) as e:
+                # AttributeError: extract_network/normalize_network raise it (and
+                # only it) when `data`, or a field they read, is not the JSON
+                # type the API documents (e.g. a string where an object belongs).
                 console.print(
                     f"[yellow]Network ID set to {network_id}, but could not verify: {e}[/yellow]"
                 )

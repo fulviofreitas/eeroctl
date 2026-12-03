@@ -7,13 +7,18 @@ Tests cover:
 - OutputManager class methods
 """
 
+import inspect
 import json
+import re
+from datetime import datetime, timedelta, timezone
 from io import StringIO
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
+import yaml
 from rich.console import Console
 
+from eeroctl import output as output_module
 from eeroctl.const import EeroNetworkStatus
 from eeroctl.output import (
     CLIENT_TABLE_COLUMNS,
@@ -28,6 +33,9 @@ from eeroctl.output import (
     OutputRenderer,
     get_renderer,
 )
+
+# ISO-8601 UTC, whole seconds or microseconds, `Z` rather than `+00:00`.
+ISO_UTC_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{6})?Z")
 
 # ========================== Enum Tests ==========================
 
@@ -78,6 +86,37 @@ class TestOutputMeta:
         assert meta.timestamp is not None
         assert "T" in meta.timestamp  # ISO format
         assert meta.timestamp.endswith("Z")  # UTC
+
+    def test_default_timestamp_is_iso8601_utc_with_z_suffix(self):
+        """The default timestamp parses as ISO-8601 and is exactly UTC."""
+        before = datetime.now(timezone.utc)
+        timestamp = OutputMeta().timestamp
+        after = datetime.now(timezone.utc)
+
+        assert ISO_UTC_TIMESTAMP.fullmatch(timestamp)
+        assert "+00:00" not in timestamp
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        assert parsed.utcoffset() == timedelta(0)
+        assert before <= parsed <= after
+
+    def test_default_timestamp_is_fresh_per_instance(self, monkeypatch):
+        """Each instance asks the clock again; the value is not shared at class level."""
+        moments = iter(
+            [
+                datetime(2025, 1, 7, 12, 0, 0, tzinfo=timezone.utc),
+                datetime(2025, 1, 7, 12, 0, 1, 500000, tzinfo=timezone.utc),
+            ]
+        )
+        fake_datetime = MagicMock()
+        fake_datetime.now.side_effect = lambda tz=None: next(moments)
+        monkeypatch.setattr(output_module, "datetime", fake_datetime)
+
+        first = OutputMeta()
+        second = OutputMeta()
+
+        assert first.timestamp == "2025-01-07T12:00:00Z"
+        assert second.timestamp == "2025-01-07T12:00:01.500000Z"
+        fake_datetime.now.assert_called_with(timezone.utc)
 
     def test_default_values(self):
         """Test default values."""
@@ -416,7 +455,7 @@ class TestOutputManager:
         manager.console = Console(file=output, force_terminal=False)
 
         manager.render(
-            format="json",
+            output_format="json",
             data={"id": "123", "name": "Test"},
             schema="eero.test/v1",
             meta={},
@@ -432,7 +471,7 @@ class TestOutputManager:
         manager.console = Console(file=output, force_terminal=False)
 
         manager.render(
-            format="list",
+            output_format="list",
             data=[
                 {"name": "Item1", "status": "active"},
                 {"name": "Item2", "status": "inactive"},
@@ -451,7 +490,7 @@ class TestOutputManager:
         manager.console = Console(file=output, force_terminal=False, width=120)
 
         manager.render(
-            format="table",
+            output_format="table",
             data=[
                 {"id": "1", "name": "First"},
                 {"id": "2", "name": "Second"},
@@ -463,6 +502,82 @@ class TestOutputManager:
         text = output.getvalue()
         # Table should contain headers derived from keys
         assert "Id" in text or "id" in text.lower()
+
+    @pytest.mark.parametrize(
+        ("fmt", "target"),
+        [
+            ("json", "_render_json"),
+            ("yaml", "_render_yaml"),
+            ("text", "_render_text"),
+            ("list", "_render_list"),
+            ("table", "_render_table"),
+            ("unknown", "_render_table"),
+        ],
+    )
+    @pytest.mark.parametrize("by_keyword", [False, True], ids=["positional", "keyword"])
+    def test_render_dispatches_on_output_format(self, manager, fmt, target, by_keyword):
+        """render() routes to the matching renderer, positionally or by keyword."""
+        data = {"id": "1"}
+        meta = {"network_id": "net_1"}
+        renderers = (
+            "_render_json",
+            "_render_yaml",
+            "_render_text",
+            "_render_list",
+            "_render_table",
+        )
+
+        with patch.multiple(manager, **{name: MagicMock() for name in renderers}):
+            if by_keyword:
+                manager.render(output_format=fmt, data=data, schema="eero.test/v1", meta=meta)
+            else:
+                manager.render(fmt, data, "eero.test/v1", meta)
+
+            called = [name for name in renderers if getattr(manager, name).called]
+            assert called == [target]
+            if target in ("_render_json", "_render_yaml"):
+                getattr(manager, target).assert_called_once_with(data, "eero.test/v1", meta)
+            else:
+                getattr(manager, target).assert_called_once_with(data, "eero.test/v1")
+
+    def test_render_does_not_shadow_builtin_format(self):
+        """The parameter is `output_format`, not the builtin `format`."""
+        params = inspect.signature(OutputManager.render).parameters
+
+        assert "output_format" in params
+        assert "format" not in params
+
+    def test_render_json_default_timestamp_format(self, manager):
+        """Without meta['timestamp'], the JSON envelope gets an ISO-8601 UTC `Z` stamp."""
+        output = StringIO()
+        manager.console = Console(file=output, force_terminal=False)
+
+        manager.render("json", {"id": "123"}, "eero.test/v1", {})
+
+        timestamp = json.loads(output.getvalue())["meta"]["timestamp"]
+        assert ISO_UTC_TIMESTAMP.fullmatch(timestamp)
+
+    def test_render_yaml_default_timestamp_format(self, manager):
+        """Without meta['timestamp'], the YAML envelope gets an ISO-8601 UTC `Z` stamp."""
+        output = StringIO()
+        manager.console = Console(file=output, force_terminal=False)
+
+        manager.render("yaml", {"id": "123"}, "eero.test/v1", {})
+
+        timestamp = yaml.safe_load(output.getvalue())["meta"]["timestamp"]
+        assert isinstance(timestamp, str)
+        assert ISO_UTC_TIMESTAMP.fullmatch(timestamp)
+
+    @pytest.mark.parametrize("fmt", ["json", "yaml"])
+    def test_render_envelope_keeps_explicit_timestamp(self, manager, fmt):
+        """A caller-supplied meta['timestamp'] wins over the generated default."""
+        output = StringIO()
+        manager.console = Console(file=output, force_terminal=False)
+
+        manager.render(fmt, {"id": "123"}, "eero.test/v1", {"timestamp": "2025-01-07T00:00:00Z"})
+
+        load = json.loads if fmt == "json" else yaml.safe_load
+        assert load(output.getvalue())["meta"]["timestamp"] == "2025-01-07T00:00:00Z"
 
     def test_format_value_none(self, manager):
         """Test _format_value handles None."""

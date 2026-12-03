@@ -2,12 +2,13 @@
  * Commitlint Configuration
  * 
  * Enforces Conventional Commits specification for semantic versioning.
+ * CommonJS on purpose: there is no package.json, so Node loads a .js file as CommonJS.
  * @see https://www.conventionalcommits.org/
  * @see https://github.com/conventional-changelog/commitlint
  */
 
-export default {
-  extends: ['@commitlint/config-conventional'],
+module.exports = {
+  'extends': ['@commitlint/config-conventional'],
   
   rules: {
     // Type must be one of the following
@@ -25,8 +26,8 @@ export default {
         'chore',    // Maintenance tasks
         'ci',       // CI/CD changes
         'build',    // Build system changes
-        'revert',   // Reverting a previous commit
-      ],
+        'revert'    // Reverting a previous commit
+      ]
     ],
     
     // Type must be lowercase
@@ -52,9 +53,9 @@ export default {
     'body-max-line-length': [2, 'always', 200],
     
     // Footer max line length
-    'footer-max-line-length': [2, 'always', 200],
+    'footer-max-line-length': [2, 'always', 200]
   },
   
   // Help message displayed on validation failure
-  helpUrl: 'https://www.conventionalcommits.org/',
+  helpUrl: 'https://www.conventionalcommits.org/'
 };

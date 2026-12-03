@@ -7,15 +7,42 @@ Tests cover:
 - auth status command
 """
 
+import asyncio
 import json
+import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
-from eero.exceptions import EeroAuthenticationException
+from eero.exceptions import (
+    EeroAPIException,
+    EeroAuthenticationException,
+    EeroNetworkException,
+    EeroTimeoutException,
+)
+from keyring.errors import KeyringLocked, NoKeyringError
 
 from eeroctl.const import KEYRING_ACCOUNT_NAME, KEYRING_SERVICE_NAME
 from eeroctl.main import cli
+
+
+@pytest.fixture(autouse=True)
+def _isolated_config_dir(tmp_path, monkeypatch):
+    """Keep every test away from the real ``~/.config/eeroctl/config.json``.
+
+    ``auth login`` and ``auth clear`` write and delete it through
+    ``utils.get_config_file``, which these tests do not otherwise patch.
+    """
+    monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
+
+
+class _PlatformBackendError(Exception):
+    """Stands in for a keyring backend's own error type.
+
+    Real examples are ``secretstorage.exceptions.SecretServiceNotAvailableException``
+    and ``pywintypes.error``: they derive from ``Exception`` directly, and come from
+    packages that exist on only some platforms.
+    """
 
 
 class TestAuthGroup:
@@ -839,6 +866,57 @@ class TestCheckKeyringAvailable:
 
         assert auth_module._check_keyring_available() is False
 
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            NoKeyringError("no backend"),
+            KeyringLocked("locked"),
+            RuntimeError("Unable to initialize SecretService"),
+            ValueError("keyrings.alt could not decode the stored value"),
+            FileNotFoundError("no D-Bus socket"),
+            _PlatformBackendError("not a KeyringError, not an OSError"),
+        ],
+        ids=lambda exc: type(exc).__name__,
+    )
+    def test_returns_false_for_any_backend_failure(self, monkeypatch, exc):
+        """Backends raise platform-specific types that are not all KeyringError.
+
+        The probe must answer False for every one of them, so ``auth status``
+        never turns a broken keyring into a traceback.
+        """
+        from eeroctl.commands import auth as auth_module
+
+        class _FakeKeyring:
+            @staticmethod
+            def get_password(service, account):
+                raise exc
+
+        monkeypatch.setitem(__import__("sys").modules, "keyring", _FakeKeyring())
+
+        assert auth_module._check_keyring_available() is False
+
+    def test_real_secretservice_backend_without_a_dbus_session(self, monkeypatch):
+        """The premise of the broad catch, against the installed keyring package.
+
+        With no D-Bus session the SecretService backend raises secretstorage's own
+        error, which is neither a ``KeyringError`` nor an ``OSError``.
+        """
+        secretstorage = pytest.importorskip("secretstorage")
+        import keyring
+        from keyring.backends import SecretService
+        from keyring.errors import KeyringError
+
+        from eeroctl.commands import auth as auth_module
+
+        monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
+        monkeypatch.setattr(keyring.core, "_keyring_backend", SecretService.Keyring())
+
+        with pytest.raises(secretstorage.SecretServiceNotAvailableException) as raised:
+            keyring.get_password(KEYRING_SERVICE_NAME, KEYRING_ACCOUNT_NAME)
+        assert not isinstance(raised.value, (KeyringError, OSError))
+
+        assert auth_module._check_keyring_available() is False
+
 
 class TestSessionTokenOverride:
     """Tests for EEROCTL_SESSION_TOKEN (v8 migration plan §3.4, Q6)."""
@@ -1018,6 +1096,12 @@ class TestAuthStatusHelpers:
                 },
                 "owned1",
             ),
+            # Malformed payloads: nothing to pick, never an exception.
+            ({"data": "not-a-collection"}, None),
+            ({"data": {"networks": {"count": 1, "data": ["not-an-object"]}}}, None),
+            ({"data": ["not-an-object"]}, None),
+            ({"data": [None]}, None),
+            ({"data": [{"url": 12345}]}, "12345"),
         ],
     )
     def test_first_network_id(self, response, expected):
@@ -1097,3 +1181,200 @@ class TestOfferResend:
         out = self._run(client)
         assert "Could not resend code" in out
         assert "No login in progress" in out
+
+
+class TestSavePreferredNetwork:
+    """``_save_preferred_network`` is best-effort: only expected failures are swallowed."""
+
+    @staticmethod
+    def _client(**get_networks_kwargs) -> AsyncMock:
+        client = AsyncMock()
+        client.get_networks = AsyncMock(**get_networks_kwargs)
+        return client
+
+    @staticmethod
+    def _run(client: AsyncMock) -> None:
+        from eeroctl.commands.auth import _save_preferred_network
+
+        asyncio.run(_save_preferred_network(client))
+
+    def test_saves_the_first_network(self):
+        client = self._client(return_value={"data": [{"id": 7}]})
+
+        with patch("eeroctl.commands.auth.set_preferred_network") as save:
+            self._run(client)
+
+        save.assert_called_once_with("7")
+
+    def test_no_network_to_remember_saves_nothing(self):
+        client = self._client(return_value={"data": []})
+
+        with patch("eeroctl.commands.auth.set_preferred_network") as save:
+            self._run(client)
+
+        save.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            EeroNetworkException("connection refused"),
+            EeroTimeoutException("Request timed out"),
+            EeroAuthenticationException("expired"),
+            EeroAPIException(500, "boom"),
+        ],
+        ids=lambda exc: type(exc).__name__,
+    )
+    def test_sdk_failure_is_swallowed_and_logged(self, exc, caplog):
+        client = self._client(side_effect=exc)
+
+        with (
+            caplog.at_level(logging.DEBUG, logger="eeroctl.commands.auth"),
+            patch("eeroctl.commands.auth.set_preferred_network") as save,
+        ):
+            self._run(client)
+
+        save.assert_not_called()
+        assert "Could not get networks for preferred" in caplog.text
+
+    @pytest.mark.parametrize(
+        "exc", [PermissionError("denied"), OSError("disk full")], ids=lambda e: type(e).__name__
+    )
+    def test_config_write_failure_is_swallowed(self, exc):
+        client = self._client(return_value={"data": [{"id": 7}]})
+
+        with patch("eeroctl.commands.auth.set_preferred_network", side_effect=exc) as save:
+            self._run(client)
+
+        save.assert_called_once_with("7")
+
+    def test_malformed_networks_payload_is_ignored(self):
+        client = self._client(return_value={"data": {"networks": ["not-an-object"]}})
+
+        with patch("eeroctl.commands.auth.set_preferred_network") as save:
+            self._run(client)
+
+        save.assert_not_called()
+
+    def test_unexpected_error_from_the_sdk_call_propagates(self):
+        client = self._client(side_effect=RuntimeError("session used outside its context"))
+
+        with patch("eeroctl.commands.auth.set_preferred_network"):
+            with pytest.raises(RuntimeError, match="outside its context"):
+                self._run(client)
+
+    def test_unexpected_error_from_the_config_write_propagates(self):
+        client = self._client(return_value={"data": [{"id": 7}]})
+
+        with patch("eeroctl.commands.auth.set_preferred_network", side_effect=TypeError("bug")):
+            with pytest.raises(TypeError, match="bug"):
+                self._run(client)
+
+
+class TestLoginWithPreferredNetworkFailure:
+    """A failure to remember the preferred network never undoes a successful login."""
+
+    @pytest.fixture
+    def runner(self) -> CliRunner:
+        """Create a CLI runner."""
+        return CliRunner()
+
+    @staticmethod
+    def _login_client(**get_networks_kwargs) -> AsyncMock:
+        client = AsyncMock()
+        client.is_authenticated = False
+        client.login = AsyncMock(return_value=True)
+        client.verify = AsyncMock(return_value=True)
+        client.get_networks = AsyncMock(**get_networks_kwargs)
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=False)
+        return client
+
+    @pytest.fixture(autouse=True)
+    def _no_session_token(self, monkeypatch):
+        monkeypatch.delenv("EEROCTL_SESSION_TOKEN", raising=False)
+
+    @patch("eeroctl.commands.auth.build_client")
+    def test_sdk_failure_listing_networks_still_logs_in(self, mock_build_client, runner, tmp_path):
+        mock_build_client.return_value = self._login_client(
+            side_effect=EeroNetworkException("connection refused")
+        )
+
+        result = runner.invoke(cli, ["auth", "login"], input="test@example.com\n123456\n")
+
+        assert result.exit_code == 0, result.output
+        assert "Login successful!" in result.output
+        config = json.loads((tmp_path / "config.json").read_text())
+        assert config["preferred_network_id"] is None
+        assert config["auth_method"] == "keyring"
+
+    @patch("eeroctl.commands.auth.build_client")
+    def test_login_saves_the_first_network_as_preferred(self, mock_build_client, runner, tmp_path):
+        mock_build_client.return_value = self._login_client(
+            return_value={"data": {"networks": [{"url": "/2.2/networks/3401709"}]}}
+        )
+
+        result = runner.invoke(cli, ["auth", "login"], input="test@example.com\n123456\n")
+
+        assert result.exit_code == 0, result.output
+        config = json.loads((tmp_path / "config.json").read_text())
+        assert config["preferred_network_id"] == "3401709"
+
+    @patch("eeroctl.commands.auth.build_client")
+    def test_unexpected_error_listing_networks_is_not_hidden(self, mock_build_client, runner):
+        mock_build_client.return_value = self._login_client(side_effect=RuntimeError("bug"))
+
+        result = runner.invoke(cli, ["auth", "login"], input="test@example.com\n123456\n")
+
+        assert result.exit_code != 0
+        assert isinstance(result.exception, RuntimeError)
+
+
+class TestAuthClearConfigFile:
+    """``auth clear`` also deletes config.json; only an OS-level failure is tolerated."""
+
+    @pytest.fixture
+    def runner(self) -> CliRunner:
+        """Create a CLI runner."""
+        return CliRunner()
+
+    @pytest.fixture(autouse=True)
+    def _isolated_config(self, mock_client, tmp_path, monkeypatch):
+        # Depends on mock_client so this runs after its EEROCTL_* scrub, which
+        # unsets the module-wide EEROCTL_CONFIG_DIR and would expose the real config.
+        monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
+
+    def test_deletes_config_file(self, runner, mock_client, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text("{}")
+
+        result = runner.invoke(cli, ["auth", "clear", "--force"])
+
+        assert result.exit_code == 0, result.output
+        assert not config_file.exists()
+        assert "Authentication data cleared" in result.output
+
+    def test_survives_a_config_file_that_cannot_be_deleted(self, runner, mock_client, tmp_path):
+        """exists() is true but unlink() raises an OSError: the command still succeeds."""
+        stubborn = tmp_path / "config.json"
+        stubborn.mkdir()
+
+        result = runner.invoke(cli, ["auth", "clear", "--force"])
+
+        assert result.exit_code == 0, result.output
+        assert "Authentication data cleared" in result.output
+        assert stubborn.is_dir()
+        mock_client.clear_auth_data.assert_awaited_once()
+
+    def test_unexpected_error_deleting_config_file_is_not_hidden(
+        self, runner, mock_client, tmp_path
+    ):
+        config_file = MagicMock()
+        config_file.exists.return_value = True
+        config_file.unlink.side_effect = RuntimeError("bug")
+
+        with patch("eeroctl.commands.auth.get_config_file", return_value=config_file):
+            result = runner.invoke(cli, ["auth", "clear", "--force"])
+
+        assert result.exit_code != 0
+        assert isinstance(result.exception, RuntimeError)
+        assert "Authentication data cleared" not in result.output

@@ -13,10 +13,27 @@ Tests cover:
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import click
 import pytest
 from click.testing import CliRunner
+from eero.exceptions import (
+    EeroAPIException,
+    EeroAuthenticationException,
+    EeroNetworkException,
+    EeroTimeoutException,
+)
 
 from eeroctl.main import cli
+
+#: SDK failures as eero-api 8 surfaces them: transport errors are mapped to
+#: EeroNetworkException/EeroTimeoutException, everything else derives from
+#: EeroException too.
+SDK_ERRORS = [
+    EeroNetworkException("Network error: connection refused"),
+    EeroTimeoutException("Request timed out"),
+    EeroAuthenticationException("Not authenticated"),
+    EeroAPIException(500, "boom"),
+]
 
 
 class TestNetworkGroup:
@@ -238,6 +255,91 @@ class TestNetworkList:
             pass  # May have other output
 
 
+class TestNetworkListDetailFallback:
+    """``network list`` degrades to the list endpoint's minimal data per network."""
+
+    @pytest.fixture
+    def runner(self) -> CliRunner:
+        """Create a CLI runner."""
+        return CliRunner()
+
+    @pytest.fixture
+    def networks_response(self):
+        """The ``get_networks`` envelope: minimal entries, no detail fields."""
+        return {
+            "meta": {"code": 200},
+            "data": {
+                "networks": {
+                    "count": 2,
+                    "data": [
+                        {"url": "/2.2/networks/net_1", "name": "Home Network"},
+                        {"url": "/2.2/networks/net_2", "name": "Office Network"},
+                    ],
+                }
+            },
+        }
+
+    @staticmethod
+    def _detail(net_id: str, name: str) -> dict:
+        return {
+            "meta": {"code": 200},
+            "data": {
+                "url": f"/2.2/networks/{net_id}",
+                "name": name,
+                "status": "connected",
+                "public_ip": "203.0.113.1",
+            },
+        }
+
+    @staticmethod
+    def _listed(result) -> list[tuple[str, str, str]]:
+        data = json.loads(result.stdout)["data"]
+        return [(n["id"], n["name"], n["status"]) for n in data]
+
+    @pytest.mark.parametrize("exc", SDK_ERRORS, ids=lambda exc: type(exc).__name__)
+    def test_sdk_failure_falls_back_to_minimal_data(
+        self, runner, mock_client, networks_response, exc
+    ):
+        mock_client.get_networks = AsyncMock(return_value=networks_response)
+        mock_client.get_network = AsyncMock(side_effect=exc)
+
+        result = runner.invoke(cli, ["--output", "json", "network", "list"])
+
+        assert result.exit_code == 0, result.output
+        assert self._listed(result) == [
+            ("net_1", "Home Network", "unknown"),
+            ("net_2", "Office Network", "unknown"),
+        ]
+
+    def test_only_the_failing_network_falls_back(self, runner, mock_client, networks_response):
+        mock_client.get_networks = AsyncMock(return_value=networks_response)
+        mock_client.get_network = AsyncMock(
+            side_effect=[
+                EeroNetworkException("connection reset"),
+                self._detail("net_2", "Office Network (detail)"),
+            ]
+        )
+
+        result = runner.invoke(cli, ["--output", "json", "network", "list"])
+
+        assert result.exit_code == 0, result.output
+        assert self._listed(result) == [
+            ("net_1", "Home Network", "unknown"),
+            ("net_2", "Office Network (detail)", "online"),
+        ]
+
+    def test_unexpected_error_is_not_swallowed(self, runner, mock_client, networks_response):
+        mock_client.get_networks = AsyncMock(return_value=networks_response)
+        mock_client.get_network = AsyncMock(
+            side_effect=RuntimeError("session used outside context")
+        )
+
+        result = runner.invoke(cli, ["--output", "json", "network", "list"])
+
+        assert result.exit_code != 0
+        assert isinstance(result.exception, RuntimeError)
+
+
 class TestNetworkShow:
     """Tests for network show command."""
 
@@ -293,6 +395,104 @@ class TestNetworkUse:
 
         assert result.exit_code != 0
         assert "Missing argument" in result.output or "NETWORK_ID" in result.output
+
+
+class TestNetworkUseVerification:
+    """``network use`` saves the id first, then verifies it with a best-effort read."""
+
+    @pytest.fixture
+    def runner(self) -> CliRunner:
+        """Create a CLI runner."""
+        return CliRunner()
+
+    @pytest.fixture
+    def client(self, mock_client, tmp_path, monkeypatch):
+        """The shared mock client, with the config dir pointed at tmp_path.
+
+        Set after ``mock_client``, which scrubs ``EEROCTL_CONFIG_DIR``.
+        """
+        monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
+        mock_client.set_preferred_network = MagicMock()
+        return mock_client
+
+    @staticmethod
+    def _output(result) -> str:
+        """Plain text: no colours, spinner control codes or wrapping."""
+        return " ".join(click.unstyle(result.output).split())
+
+    @staticmethod
+    def _saved_id(tmp_path) -> str:
+        return json.loads((tmp_path / "config.json").read_text())["preferred_network_id"]
+
+    def test_verified_network_reports_its_name(self, runner, client, tmp_path):
+        client.get_network = AsyncMock(
+            return_value={
+                "meta": {"code": 200},
+                "data": {"url": "/2.2/networks/abc123", "name": "Home"},
+            }
+        )
+
+        result = runner.invoke(cli, ["network", "use", "abc123"])
+
+        assert result.exit_code == 0, result.output
+        assert "Preferred network set to 'Home' (abc123)" in self._output(result)
+        assert self._saved_id(tmp_path) == "abc123"
+
+    @pytest.mark.parametrize("exc", SDK_ERRORS, ids=lambda exc: type(exc).__name__)
+    def test_sdk_failure_keeps_the_id_and_says_it_could_not_verify(
+        self, runner, client, tmp_path, exc
+    ):
+        client.get_network = AsyncMock(side_effect=exc)
+
+        result = runner.invoke(cli, ["network", "use", "abc123"])
+
+        assert result.exit_code == 0, result.output
+        assert f"Network ID set to abc123, but could not verify: {exc}" in self._output(result)
+        client.set_preferred_network.assert_called_once_with("abc123")
+        assert self._saved_id(tmp_path) == "abc123"
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            "not-an-object",
+            ["not-an-object"],
+            {"name": "Home", "url": 12345},
+            {"name": "Home", "status": 5},
+            {"name": "Home", "guest_network": "not-an-object"},
+            {"name": "Home", "dhcp": {"custom": "not-an-object"}},
+            {"name": "Home", "created_at": 1700000000},
+        ],
+        ids=[
+            "string-data",
+            "list-data",
+            "numeric-url",
+            "numeric-status",
+            "string-guest-network",
+            "string-dhcp-custom",
+            "numeric-timestamp",
+        ],
+    )
+    def test_malformed_response_is_reported_as_unverified(self, runner, client, tmp_path, data):
+        """AttributeError is what normalize_network raises for each of these shapes."""
+        client.get_network = AsyncMock(return_value={"meta": {"code": 200}, "data": data})
+
+        result = runner.invoke(cli, ["network", "use", "abc123"])
+
+        assert result.exit_code == 0, result.output
+        output = self._output(result)
+        assert "Network ID set to abc123, but could not verify:" in output
+        assert "object has no attribute" in output
+        assert "Preferred network set to" not in output
+        assert self._saved_id(tmp_path) == "abc123"
+
+    def test_unexpected_error_is_not_swallowed(self, runner, client, tmp_path):
+        client.get_network = AsyncMock(side_effect=RuntimeError("session used outside context"))
+
+        result = runner.invoke(cli, ["network", "use", "abc123"])
+
+        assert result.exit_code != 0
+        assert isinstance(result.exception, RuntimeError)
+        assert "could not verify" not in self._output(result)
 
 
 class TestNetworkRename:

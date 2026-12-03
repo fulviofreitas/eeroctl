@@ -6,6 +6,7 @@ to share state like the client, output settings, and global flags.
 
 from contextlib import nullcontext
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any, ContextManager, Dict, List, Optional, Set
 
 import click
@@ -25,7 +26,7 @@ class EeroCliContext:
     # Core components
     client: Optional[EeroClient] = None
     console: Console = field(default_factory=Console)
-    err_console: Console = field(default_factory=lambda: Console(stderr=True))
+    err_console: Console = field(default_factory=partial(Console, stderr=True))
     output_manager: Optional[OutputManager] = None
 
     # Network selection
