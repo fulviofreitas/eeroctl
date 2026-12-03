@@ -37,8 +37,9 @@ Manual verification scenarios before releasing.
 - [ ] `eero eero reboot <id> --force` — Skips confirmation
 - [ ] `eero eero reboot <id> --non-interactive` — Exits with code 8
 - [ ] `eero profile delete <id>` — Prompts for `DELETE`
-- [ ] `eero network sqm disable` — Prompts for `REBOOT`; "Applying this change reboots every eero on the network…" and the unverified line precede the prompt (do **not** type the phrase)
-- [ ] `eero network sqm disable --force` — Do not run live. Non-live check: reboot warning still on stderr under `--force`
+- [ ] `eero network sqm disable` — Plain Y/N prompt (no `REBOOT` phrase, no mesh-reboot warning, no unverified line); answer `n` — exit 8, nothing written
+- [ ] `eero network sqm show` — Reflects the network's `data.sqm`; `--output json` is `{"enabled": <bool>}`; no Upload/Download lines
+- [ ] `eero network sqm enable` when SQM is already on — "Already configured as requested; no change made."
 - [ ] `EEROCTL_FORCE=1 eero network list` — `note: confirmation prompts disabled by EEROCTL_FORCE` on stderr even on a read; gone with `--quiet`
 - [ ] `eero network guest password set --non-interactive` — Exit 2, "--password is required when --non-interactive is set", no prompt
 - [ ] `eero network guest password set` then decline the Y/N prompt — Exit 8; the password prompt never appears
@@ -89,7 +90,14 @@ Read-only (run all, no approval needed):
 - [ ] `eero eero nightlight show <non-beacon>` — `EeroFeatureUnavailableException` → exit 12
       (**no Beacon available**: the show/on/off/brightness/schedule happy paths cannot be
       captured; they stay unverified and are a §13 follow-up for a community capture)
-- [ ] `eero profile schedule show <id>` — list shape captured
+- [ ] `eero profile schedule show <id>` — list shape captured; days capitalised, each entry shows its id
+- [ ] `eero profile schedule set <id> --start 21:00 --end 07:00 --days Mon,TUE,wednesday` — accepted; names sent capitalised; an invalid day exits 2
+- [ ] `eero profile schedule set <id> …` with a differing Bedtime already present — prompt names `profile schedule update` and shows the unverified note; no duplicate entry is created
+- [ ] `eero profile schedule update <id> <schedule-id>` with no field — exit 2; with `--start 20:30` — Y/N prompt and unverified note (answer `n`)
+- [ ] `eero profile schedule delete <id> <schedule-id>` — takes the id printed by `schedule show`; Y/N prompt without an unverified note (answer `n`)
+- [ ] `eero profile dns filters show <id>` — the ten flags, `is_content_filters_set` and `dns_policies_enabled`; exit 11 without Eero Plus
+- [ ] `eero profile dns filters set <id> --enable block_gaming_content --disable block_gaming_content` — exit 2; with a valid flag — Y/N prompt and unverified note (answer `n`)
+- [ ] `eero network list` — includes networks administered via Multi-Admin after the owned ones; login still picks the first (owned) network
 - [ ] Every phase-A command once, capturing the envelope:
       `account premium`; `network permissions | events | scan | channels | entitlements show|upsell|capabilities |
       members list|invites | notifications show|unread|history | dns policy show | dhcp show | wpa3 show |
