@@ -130,14 +130,17 @@ operator's explicit go-ahead per item:**
 - [ ] `eero device unblock <mac>` on a device blocked via the app (unblock is verified;
       **do not** run `device block` — its form encoding is unverified)
 
-Explicitly **not** run live in this plan: any DNS write, SQM, security toggles (incl.
-`mlo`, `passpoint`, `proxied-nodes`, `thread`), DHCP (`set`, `connection-mode`,
-`nat-randomization`, reservations), port forwards, `ddns`, `network password *`,
-`network reboot`, `network thread set`, `eero updates apply`, `eero pppoe/location/
-ports/port/led cycle`, nightlight writes, `profile schedule set/delete`, `profile
-devices set`, `profile dns allow/block`, `troubleshoot diagnostics run`, subnets, WAN,
+Explicitly **not** run live in this plan: any DNS write (incl. `profile dns filters
+set`), security toggles (incl. `mlo`, `passpoint`, `proxied-nodes`, `thread`), DHCP
+(`set`, `connection-mode`, `nat-randomization`, reservations), port forwards, `ddns`,
+`network password *`, `network reboot`, `network thread set`, `eero updates apply`,
+`eero pppoe/location/ports/port/led cycle`, nightlight writes, `profile schedule
+update` (also used by `schedule set` when a Bedtime already exists), `profile devices
+set`, `profile dns allow/block`, `troubleshoot diagnostics run`, subnets, WAN,
 power-saving, members/invites writes, account writes. Each stays behind confirmation
-with the unverified note until the SDK verifies it. Their prompts can be exercised
+with the unverified note until the SDK verifies it. (`network sqm enable|disable` and
+`profile schedule set/clear/delete` left this list with eero-api 8.4.3/8.4.4, which
+live-verified them; they still confirm and read first, but no longer carry the note.) Their prompts can be exercised
 safely: run the command and answer `n` (or type anything but the phrase) — exit `8`,
 nothing written.
 
