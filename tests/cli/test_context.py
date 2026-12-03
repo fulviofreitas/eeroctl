@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 
 import click
 import pytest
+from rich.console import Console
 
 from eeroctl.context import EeroCliContext, create_cli_context, ensure_cli_context, get_cli_context
 from eeroctl.output import OutputFormat
@@ -38,6 +39,32 @@ class TestEeroCliContext:
         assert ctx.accept_language == "en-US"
         assert ctx.get_retries == 0
         assert ctx.send_legacy_cookie is True
+
+    def test_err_console_writes_to_stderr_and_console_to_stdout(self, capsys):
+        """err_console is the stderr Console; console stays on stdout."""
+        ctx = EeroCliContext()
+
+        assert isinstance(ctx.err_console, Console)
+        ctx.err_console.print("to-stderr")
+        ctx.console.print("to-stdout")
+
+        captured = capsys.readouterr()
+        assert captured.err == "to-stderr\n"
+        assert captured.out == "to-stdout\n"
+
+    def test_err_console_is_distinct_per_instance(self):
+        """Each context builds its own err_console (no shared default instance)."""
+        first = EeroCliContext()
+        second = EeroCliContext()
+
+        assert first.err_console is not second.err_console
+        assert first.err_console is not first.console
+
+    def test_err_console_can_be_injected(self):
+        """An explicit err_console replaces the default factory."""
+        custom = Console(stderr=True, quiet=True)
+
+        assert EeroCliContext(err_console=custom).err_console is custom
 
     def test_custom_initialization(self):
         """Test EeroCliContext with custom values."""

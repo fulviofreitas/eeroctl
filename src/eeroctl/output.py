@@ -37,13 +37,16 @@ class DetailLevel(str, Enum):
     FULL = "full"
 
 
+def _utc_timestamp() -> str:
+    """Return the current time as an ISO-8601 UTC string with a ``Z`` suffix."""
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 @dataclass
 class OutputMeta:
     """Metadata for JSON output envelope."""
 
-    timestamp: str = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    )
+    timestamp: str = field(default_factory=_utc_timestamp)
     network_id: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
     # Extra command-specific meta fields (e.g. `next_cursor` for paginated reads
@@ -477,7 +480,7 @@ class OutputManager:
 
     def render(
         self,
-        format: str,
+        output_format: str,
         data: Union[Dict, List],
         schema: str,
         meta: Dict[str, Any],
@@ -485,18 +488,18 @@ class OutputManager:
         """Render data in the specified format.
 
         Args:
-            format: Output format (table, list, json, yaml, text)
+            output_format: Output format (table, list, json, yaml, text)
             data: Data to render
             schema: Schema identifier for JSON/YAML envelope
             meta: Metadata for JSON/YAML envelope
         """
-        if format == "json":
+        if output_format == "json":
             self._render_json(data, schema, meta)
-        elif format == "yaml":
+        elif output_format == "yaml":
             self._render_yaml(data, schema, meta)
-        elif format == "text":
+        elif output_format == "text":
             self._render_text(data, schema)
-        elif format == "list":
+        elif output_format == "list":
             self._render_list(data, schema)
         else:
             self._render_table(data, schema)
@@ -512,9 +515,7 @@ class OutputManager:
             "schema": schema,
             "data": data,
             "meta": {
-                "timestamp": meta.get(
-                    "timestamp", datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-                ),
+                "timestamp": meta.get("timestamp", _utc_timestamp()),
                 "network_id": meta.get("network_id"),
                 "warnings": meta.get("warnings", []),
             },
@@ -533,9 +534,7 @@ class OutputManager:
             "schema": schema,
             "data": data,
             "meta": {
-                "timestamp": meta.get(
-                    "timestamp", datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-                ),
+                "timestamp": meta.get("timestamp", _utc_timestamp()),
                 "network_id": meta.get("network_id"),
                 "warnings": meta.get("warnings", []),
             },
