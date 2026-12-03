@@ -528,7 +528,10 @@ eero troubleshoot diagnostics run --device "Kids Tablet"      # no prompt (LOW)
 
 `power-saving enable/disable` restarts the mesh (type `REBOOT`); the schedule CRUD
 commands do not and only ask Y/N. Days are collected as a **repeated `--day`**, not a
-comma-separated list.
+comma-separated list, and sent to the API exactly as typed. The day format this
+endpoint accepts has not been confirmed (the app's schema leaves it untyped). Profile
+schedules are a separate endpoint that requires capitalised full names (`Monday`), so
+if `mon` is refused with `400`, try `--day Monday`.
 
 ```bash
 # What is configured today
