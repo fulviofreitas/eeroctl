@@ -1377,6 +1377,24 @@ class TestSkipUnchangedAndReadCommandHints:
         mock_client.set_sqm.assert_awaited_once_with(True, NID)
         assert "verify with `eero network sqm show`" in _plain(result.output).lower()
 
+    @pytest.mark.parametrize(("action", "state"), [("enable", True), ("disable", False)])
+    def test_sqm_force_still_skips_when_already_in_state(
+        self, runner: CliRunner, action: str, state: bool
+    ):
+        """`--force` skips the confirmation, not the read-compare-skip: an
+        unchanged SQM toggle is never re-sent."""
+        mock_client = _make_sdk_client(
+            get_sqm_settings={"meta": {"code": 200}, "data": {"sqm": state}},
+            set_sqm=_OK_RESPONSE,
+        )
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(cli, ["--network-id", NID, "network", "sqm", action, "--force"])
+
+        assert result.exit_code == 0
+        mock_client.get_sqm_settings.assert_awaited_once()
+        mock_client.set_sqm.assert_not_awaited()
+
     # -- network security wpa3 (one representative toggle) --------------
 
     def test_security_wpa3_enable_already_configured_skips_the_write(self, runner: CliRunner):

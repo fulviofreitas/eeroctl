@@ -150,11 +150,12 @@ def _set_sqm_enabled(cli_ctx: EeroCliContext, enable: bool, force: bool) -> None
                 with cli_ctx.status(f"{progressive(action)} SQM..."):
                     return await client.set_sqm(enable, cli_ctx.network_id)
 
+            # `--force` skips the prompt only: re-sending an unchanged SQM
+            # toggle has no effect worth a request, so the no-op skip stays.
             await write_if_changed(
                 read,
                 enable,
                 write,
-                force=effective_force,
                 console=cli_ctx.err_console,
                 read_command=spec.read_command,
             )
