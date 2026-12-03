@@ -147,7 +147,9 @@ async def activity_history(
             )
         except Exception as e:
             if isinstance(e, EeroPremiumRequiredException):
-                console.print("[yellow]This feature requires Eero Plus subscription[/yellow]")
+                cli_ctx.err_console.print(
+                    "[yellow]This feature requires Eero Plus subscription[/yellow]"
+                )
                 sys.exit(ExitCode.PREMIUM_REQUIRED)
             raise
 
@@ -223,7 +225,9 @@ async def activity_categories(
             )
         except Exception as e:
             if isinstance(e, EeroPremiumRequiredException):
-                console.print("[yellow]This feature requires Eero Plus subscription[/yellow]")
+                cli_ctx.err_console.print(
+                    "[yellow]This feature requires Eero Plus subscription[/yellow]"
+                )
                 sys.exit(ExitCode.PREMIUM_REQUIRED)
             raise
 

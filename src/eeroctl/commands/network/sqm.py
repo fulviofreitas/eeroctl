@@ -8,11 +8,15 @@ Commands:
 Note: `network sqm set` (bandwidth limits) was removed in eero-api 8.0.1 --
 `configure_sqm`/`set_sqm_bandwidth`/`set_sqm_auto` have no v8 replacement, the
 API exposes no bandwidth fields on SQM.
+
+`get_sqm_settings` returns the whole network envelope; the SQM state is the
+boolean ``data.sqm``. `set_sqm` is live-verified as of eero-api 8.4.3 (it sends
+``{"sqm": <bool>}``; the earlier query-parameter form was a silent no-op).
 """
 
 import asyncio
 import sys
-from typing import Any
+from typing import Any, Optional
 
 import click
 from eero import EeroClient
@@ -56,25 +60,21 @@ def sqm_show(ctx: click.Context) -> None:
             with cli_ctx.status("Getting SQM settings..."):
                 raw_sqm = await client.get_sqm_settings(cli_ctx.network_id)
 
-            sqm_data = extract_data(raw_sqm) if isinstance(raw_sqm, dict) else {}
+            # None (JSON null / "Unknown") when the envelope carries no
+            # boolean `sqm` -- never guessed as disabled.
+            sqm_data = {"enabled": _sqm_state(raw_sqm)}
 
             if cli_ctx.is_json_output():
                 renderer.render_json(sqm_data, "eero.network.sqm.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(sqm_data, "eero.network.sqm.show/v1")
             else:
-                enabled = sqm_data.get("enabled", False)
-                upload_bw = sqm_data.get("upload_bandwidth")
-                download_bw = sqm_data.get("download_bandwidth")
-
-                content = (
-                    f"[bold]Enabled:[/bold] {'[green]Yes[/green]' if enabled else '[dim]No[/dim]'}"
-                )
-                if upload_bw:
-                    content += f"\n[bold]Upload:[/bold] {upload_bw} Mbps"
-                if download_bw:
-                    content += f"\n[bold]Download:[/bold] {download_bw} Mbps"
-
+                shown = {
+                    True: "[green]Yes[/green]",
+                    False: "[dim]No[/dim]",
+                    None: "[dim]Unknown[/dim]",
+                }
+                content = f"[bold]Enabled:[/bold] {shown[sqm_data['enabled']]}"
                 console.print(Panel(content, title="SQM Settings", border_style="blue"))
 
         await run_with_client(get_sqm)
@@ -98,6 +98,22 @@ def sqm_disable(ctx: click.Context, force: bool) -> None:
     """Disable SQM."""
     cli_ctx = get_cli_context(ctx)
     _set_sqm_enabled(cli_ctx, False, force)
+
+
+def _sqm_state(raw: Any) -> Optional[bool]:
+    """Return the SQM state from a `get_sqm_settings` envelope, or None if unknown.
+
+    The envelope is the network's own (``{"meta": ..., "data": {..., "sqm":
+    <bool>}}``). An older ``{"enabled": <bool>}`` object under ``sqm`` is
+    accepted too; anything else is reported as unknown rather than guessed.
+    """
+    data = extract_data(raw) if isinstance(raw, dict) else None
+    if not isinstance(data, dict):
+        return None
+    value = data.get("sqm")
+    if isinstance(value, dict):
+        value = value.get("enabled")
+    return value if isinstance(value, bool) else None
 
 
 def _set_sqm_enabled(cli_ctx: EeroCliContext, enable: bool, force: bool) -> None:
@@ -126,18 +142,20 @@ def _set_sqm_enabled(cli_ctx: EeroCliContext, enable: bool, force: bool) -> None
             async def read() -> bool:
                 with cli_ctx.status("Reading current SQM settings..."):
                     raw_sqm = await client.get_sqm_settings(cli_ctx.network_id)
-                sqm_data = extract_data(raw_sqm) if isinstance(raw_sqm, dict) else {}
-                return bool(sqm_data.get("enabled", not enable))
+                current = _sqm_state(raw_sqm)
+                # Unknown state: treat as different so the write is sent once.
+                return (not enable) if current is None else current
 
             async def write() -> Any:
                 with cli_ctx.status(f"{progressive(action)} SQM..."):
                     return await client.set_sqm(enable, cli_ctx.network_id)
 
+            # `--force` skips the prompt only: re-sending an unchanged SQM
+            # toggle has no effect worth a request, so the no-op skip stays.
             await write_if_changed(
                 read,
                 enable,
                 write,
-                force=effective_force,
                 console=cli_ctx.err_console,
                 read_command=spec.read_command,
             )

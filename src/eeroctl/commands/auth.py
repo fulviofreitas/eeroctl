@@ -27,6 +27,7 @@ from ..const import KEYRING_ACCOUNT_NAME, KEYRING_SERVICE_NAME
 from ..context import EeroCliContext, ensure_cli_context, get_cli_context
 from ..exit_codes import ExitCode
 from ..output import OutputFormat
+from ..transformers import extract_networks
 from ..utils import (
     build_client,
     get_auth_method,
@@ -225,7 +226,7 @@ async def _try_reuse_session(client: EeroClient, console: Console, cli_ctx: Eero
 
     with cli_ctx.status("Testing existing session..."):
         try:
-            networks = await client.get_networks()
+            networks = extract_networks(await client.get_networks())
         except EeroException as ex:
             logger.debug("Session validation failed: %s", ex)
             console.print("[yellow]Existing session invalid.[/yellow]")
@@ -259,14 +260,18 @@ async def _request_verification_code(
 
 
 def _first_network_id(networks_response: dict[str, Any]) -> Optional[str]:
-    """Pick the first network ID out of a ``get_networks()`` envelope."""
-    data = networks_response.get("data", {})
-    network_list: list[dict[str, Any]] = []
-    if isinstance(data, list):
-        network_list = data
-    elif isinstance(data, dict):
-        network_list = data.get("networks") or data.get("data") or []
-    if not network_list:
+    """Pick the first network ID out of a ``get_networks()`` envelope.
+
+    Since eero-api 8.4.2 the listing also carries networks the account
+    administers through eero Multi-Admin, appended *after* the owned ones, so
+    the first entry is still an owned network whenever the account owns one
+    -- the same network the SDK's own auto-selection picks. The listing may be
+    the nested ``{"count": N, "data": [...]}`` container, which
+    `extract_networks` unwraps (indexing the container directly raised
+    ``KeyError: 0``).
+    """
+    network_list = extract_networks(networks_response)
+    if not network_list or not isinstance(network_list[0], dict):
         return None
     first_network = network_list[0]
     net_id = first_network.get("id")

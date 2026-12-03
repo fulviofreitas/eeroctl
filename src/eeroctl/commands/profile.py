@@ -10,14 +10,18 @@ Commands:
 - eero profile unpause: Unpause a profile
 - eero profile apps: App blocking management
 - eero profile schedule: Schedule management
+- eero profile dns: Per-profile domain policy and content filters (Eero Plus)
 """
 
 import asyncio
+import logging
 import sys
-from typing import Any, Dict, List, Literal, Optional, Set, Union
+from typing import Any, Dict, List, Literal, Optional, Set, Tuple, Union
 
 import click
 from eero import EeroClient
+from eero.api.dns_policies import PROFILE_CONTENT_FILTER_FLAGS
+from eero.api.schedule import ALL_DAYS as SCHEDULE_ALL_DAYS
 from eero.exceptions import EeroException, EeroNotFoundException, EeroPremiumRequiredException
 from rich.console import Console
 from rich.panel import Panel
@@ -44,6 +48,8 @@ from ..transformers import (
 from ..utils import looks_like_sdk_reference, progressive, run_with_client, write_if_changed
 from .device import _find_device
 
+_LOGGER = logging.getLogger(__name__)
+
 
 def _find_profile(profiles: list, identifier: str) -> Optional[Dict[str, Any]]:
     """Find a profile by ID or name (case-insensitive for names)."""
@@ -64,19 +70,101 @@ def _find_profile(profiles: list, identifier: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-# eero.api.schedule.ALL_DAYS (schedule.py:34-42) -- default days scope
-# `enable_bedtime` uses server-side when `days` is omitted. Mirrored here so
-# `schedule set`'s read-first comparison can tell "no --days given" from "an
-# existing Bedtime schedule that already covers every day" apart.
-_SCHEDULE_ALL_DAYS = (
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
-)
+# Day names for schedules. Since eero-api 8.4.4 the API requires capitalised
+# names ("Monday"; lowercase is refused with 400) and `ALL_DAYS` -- the scope
+# `enable_bedtime` uses when `days` is omitted -- is capitalised. `--days`
+# accepts full names or three-letter abbreviations in any case and is turned
+# into these canonical names before any request.
+_DAY_ALIASES: Dict[str, str] = {}
+for _day in SCHEDULE_ALL_DAYS:
+    _DAY_ALIASES[_day.lower()] = _day
+    _DAY_ALIASES[_day[:3].lower()] = _day
+
+#: The name `enable_bedtime` gives the schedule it creates.
+_BEDTIME_NAME = "Bedtime"
+
+
+def _parse_days(value: Optional[str]) -> Optional[List[str]]:
+    """Parse a ``--days`` value into capitalised day names.
+
+    Args:
+        value: Comma-separated day names or three-letter abbreviations in
+            any case (``"mon,TUE,Wednesday"``), or None when not given.
+
+    Returns:
+        The canonical names (``["Monday", "Tuesday", "Wednesday"]``) in the
+        order given, without duplicates, or None when *value* is None.
+
+    Raises:
+        click.BadParameter: On an unknown day or an empty list.
+    """
+    if value is None:
+        return None
+    days: List[str] = []
+    for token in value.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        canonical = _DAY_ALIASES.get(token.lower())
+        if canonical is None:
+            raise click.BadParameter(
+                f"unknown day {token!r}; use names like Monday or mon (any case)",
+                param_hint="--days",
+            )
+        if canonical not in days:
+            days.append(canonical)
+    if not days:
+        raise click.BadParameter("must name at least one day", param_hint="--days")
+    return days
+
+
+def _days_callback(ctx: click.Context, param: click.Parameter, value: Optional[str]) -> Any:
+    """Click callback wrapper around `_parse_days`."""
+    return _parse_days(value)
+
+
+def _day_key(days: Any) -> Tuple[str, ...]:
+    """Return a comparable form of a day list: case-, order- and duplicate-insensitive."""
+    if not isinstance(days, (list, tuple)):
+        return ()
+    canonical = {_DAY_ALIASES.get(day.strip().lower(), day) for day in days if isinstance(day, str)}
+    order = {day: index for index, day in enumerate(SCHEDULE_ALL_DAYS)}
+    return tuple(sorted(canonical, key=lambda day: (order.get(day, len(order)), day)))
+
+
+async def _read_schedules(
+    client: EeroClient, cli_ctx: EeroCliContext, profile_id: str
+) -> List[Dict[str, Any]]:
+    """Read a profile's scheduled pauses as a list of dicts.
+
+    `get_schedules` derives this from the profile's ``schedule`` array since
+    eero-api 8.4.4; each element carries ``url``, ``name``, ``enabled``,
+    ``days``, ``start`` and ``end`` (no ``id``).
+    """
+    raw = await client.get_schedules(profile_id, cli_ctx.network_id)
+    data = extract_data(raw) if isinstance(raw, dict) else raw
+    if not isinstance(data, list):
+        return []
+    return [entry for entry in data if isinstance(entry, dict)]
+
+
+def _find_schedule(schedules: List[Dict[str, Any]], schedule_id: str) -> Optional[Dict[str, Any]]:
+    """Find a schedule by its ``id`` field or the last segment of its ``url``."""
+    for entry in schedules:
+        if entry.get("id") == schedule_id or extract_id_from_url(entry.get("url")) == schedule_id:
+            return entry
+    return None
+
+
+def _schedule_url(entry: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Return a schedule element's own URL, or None if it does not carry one.
+
+    `update_schedule` and `delete_schedule` are only ever given this URL --
+    never a profile envelope (which `create_schedule` returns, and which the
+    SDK refuses since 8.4.4) and never a bare id.
+    """
+    url = entry.get("url") if isinstance(entry, dict) else None
+    return url if isinstance(url, str) and "/schedules/" in url else None
 
 
 _UNRECOGNISED_APPLICATIONS_SHAPE = (
@@ -193,7 +281,7 @@ def profile_group(ctx: click.Context) -> None:
       apps     - Blocked apps management
       schedule - Schedule management
       devices  - Device assignment management
-      dns      - Per-profile DNS domain policy (Eero Plus)
+      dns      - Per-profile DNS domain policy and content filters (Eero Plus)
 
     \b
     Examples:
@@ -718,7 +806,9 @@ def apps_list(
                     )
                 except EeroException as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
@@ -791,7 +881,7 @@ async def _update_blocked_apps(
             raw_apps = await client.get_dns_policy_applications(target["id"], cli_ctx.network_id)
         except EeroException as e:
             if isinstance(e, EeroPremiumRequiredException):
-                console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                cli_ctx.err_console.print("[yellow]This feature requires Eero Plus[/yellow]")
                 sys.exit(ExitCode.PREMIUM_REQUIRED)
             raise
 
@@ -828,7 +918,7 @@ async def _write_blocked_apps(
             )
         except EeroException as e:
             if isinstance(e, EeroPremiumRequiredException):
-                cli_ctx.console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                cli_ctx.err_console.print("[yellow]This feature requires Eero Plus[/yellow]")
                 sys.exit(ExitCode.PREMIUM_REQUIRED)
             cli_ctx.console.print(f"[red]✗[/red] Error {action}ing apps: {e}")
             sys.exit(ExitCode.GENERIC_ERROR)
@@ -916,6 +1006,7 @@ def schedule_group(ctx: click.Context) -> None:
     Commands:
       show   - Show schedule
       set    - Set bedtime schedule
+      update - Change one schedule entry (unverified write)
       clear  - Clear all schedules
       delete - Delete one schedule entry
     """
@@ -950,13 +1041,7 @@ def schedule_show(
                 sys.exit(ExitCode.NOT_FOUND)
 
             with cli_ctx.status("Getting schedule..."):
-                raw_schedule = await client.get_schedules(target["id"], cli_ctx.network_id)
-
-            # `get_schedules` returns `data` as a *list* of pause sub-resources
-            # (eero-api 8.0.1), not the old `{"enabled": ..., "time_blocks": [...]}`
-            # object.
-            data = extract_data(raw_schedule) if isinstance(raw_schedule, dict) else raw_schedule
-            schedules = data if isinstance(data, list) else []
+                schedules = await _read_schedules(client, cli_ctx, target["id"])
 
             if cli_ctx.is_json_output():
                 renderer.render_json({"schedules": schedules}, "eero.profile.schedule.show/v1")
@@ -969,12 +1054,15 @@ def schedule_show(
                     lines = []
                     for i, pause in enumerate(schedules, 1):
                         name = pause.get("name", "?")
-                        days = ", ".join(pause.get("days", []))
+                        days = ", ".join(_day_key(pause.get("days")))
                         start = pause.get("start", "?")
                         end = pause.get("end", "?")
                         enabled = pause.get("enabled", False)
                         status = "[green]enabled[/green]" if enabled else "[dim]disabled[/dim]"
-                        lines.append(f"{i}. {name} ({status}) {days}: {start} - {end}")
+                        schedule_id = extract_id_from_url(pause.get("url")) or "?"
+                        lines.append(
+                            f"{i}. {name} ({status}) {days}: {start} - {end}  [dim]id {schedule_id}[/dim]"
+                        )
                     content = "\n".join(lines)
 
                 console.print(Panel(content, title="Schedule", border_style="blue"))
@@ -988,7 +1076,11 @@ def schedule_show(
 @click.argument("profile_identifier")
 @click.option("--start", required=True, help="Start time (HH:MM)")
 @click.option("--end", required=True, help="End time (HH:MM)")
-@click.option("--days", help="Days (comma-separated, e.g., mon,tue,wed)")
+@click.option(
+    "--days",
+    callback=_days_callback,
+    help="Days, comma-separated: full names or mon,tue,… in any case (default: every day)",
+)
 @force_option
 @network_option
 @click.pass_context
@@ -997,17 +1089,27 @@ def schedule_set(
     profile_identifier: str,
     start: str,
     end: str,
-    days: Optional[str],
+    days: Optional[List[str]],
     force: Optional[bool],
     network_id: Optional[str],
 ) -> None:
     """Set bedtime schedule for a profile.
 
+    Manages the one entry named "Bedtime": creates it when the profile has
+    none, changes it in place when its start, end or days differ, and
+    makes no change when they already match.
+
     \b
     Options:
       --start TEXT  Start time (HH:MM, required)
       --end TEXT    End time (HH:MM, required)
-      --days TEXT   Days (comma-separated, defaults to all)
+      --days TEXT   Days (comma-separated, defaults to all; any case,
+                    full names or three-letter abbreviations)
+
+    \b
+    Creating the entry is a live-verified write. Changing an existing one
+    goes through the SDK's update_schedule, which is not verified against
+    a live network and is a non-atomic read-merge-write.
 
     \b
     Examples:
@@ -1017,7 +1119,7 @@ def schedule_set(
     cli_ctx = apply_options(ctx, network_id=network_id, force=force)
     console = cli_ctx.err_console
 
-    days_list = days.split(",") if days else None
+    days_list = days
 
     async def run_cmd() -> None:
         async def set_schedule(client: EeroClient) -> None:
@@ -1033,7 +1135,24 @@ def schedule_set(
                 console.print("[dim]Try: eero profile list[/dim]")
                 sys.exit(ExitCode.NOT_FOUND)
 
-            spec = get_write_spec("profile schedule set")
+            # Read before confirming: whether a "Bedtime" entry already
+            # exists decides between a create (live-verified) and an update
+            # (unverified), and the prompt must name the right one.
+            with cli_ctx.status("Reading current schedule..."):
+                schedules = await _read_schedules(client, cli_ctx, target["id"])
+            existing = next((e for e in schedules if e.get("name") == _BEDTIME_NAME), None)
+            existing_url = _schedule_url(existing)
+            if existing is not None and existing_url is None:
+                # Creating would add a second "Bedtime" next to this one.
+                console.print(
+                    "[red]The existing Bedtime entry has no schedule URL; refusing to "
+                    "change it or add a second one[/red]"
+                )
+                sys.exit(ExitCode.GENERIC_ERROR)
+
+            spec = get_write_spec(
+                "profile schedule update" if existing_url else "profile schedule set"
+            )
             cli_ctx.active_write_spec = spec
             try:
                 require_write_confirmation(
@@ -1050,28 +1169,31 @@ def schedule_set(
                 cli_ctx.renderer.render_error(e.message)
                 sys.exit(e.exit_code)
 
-            desired_days = tuple(sorted(d.lower() for d in (days_list or _SCHEDULE_ALL_DAYS)))
-            desired = (start, end, desired_days)
+            wanted_days = list(days_list or SCHEDULE_ALL_DAYS)
+            # A bedtime that is set is an active one: a disabled entry with
+            # the same times still counts as a change (enable_bedtime always
+            # created an enabled entry).
+            desired = (start, end, _day_key(wanted_days), True)
 
             async def read() -> Any:
-                with cli_ctx.status("Reading current schedule..."):
-                    raw_schedule = await client.get_schedules(target["id"], cli_ctx.network_id)
-                data = (
-                    extract_data(raw_schedule) if isinstance(raw_schedule, dict) else raw_schedule
+                if existing is None:
+                    # Sentinel: no existing "Bedtime" schedule to compare against.
+                    return ("", "", (), False)
+                return (
+                    existing.get("start"),
+                    existing.get("end"),
+                    _day_key(existing.get("days")),
+                    existing.get("enabled") is not False,
                 )
-                schedules = data if isinstance(data, list) else []
-                for entry in schedules:
-                    if isinstance(entry, dict) and entry.get("name") == "Bedtime":
-                        return (
-                            entry.get("start"),
-                            entry.get("end"),
-                            tuple(sorted(entry.get("days") or [])),
-                        )
-                # Sentinel: no existing "Bedtime" schedule to compare against.
-                return ("", "", ())
 
             async def write() -> Any:
                 with cli_ctx.status("Setting schedule..."):
+                    if existing_url:
+                        # Change the existing entry rather than adding a
+                        # second "Bedtime" next to it.
+                        return await client.update_schedule(
+                            existing_url, start=start, end=end, days=wanted_days, enabled=True
+                        )
                     return await client.enable_bedtime(
                         target["id"], start, end, days_list, cli_ctx.network_id
                     )
@@ -1086,6 +1208,140 @@ def schedule_set(
             )
 
         await run_with_client(set_schedule)
+
+    asyncio.run(run_cmd())
+
+
+@schedule_group.command(name="update")
+@click.argument("profile_identifier")
+@click.argument("schedule_id")
+@click.option("--name", help="New name")
+@click.option("--start", help="New start time (HH:MM)")
+@click.option("--end", help="New end time (HH:MM)")
+@click.option(
+    "--days",
+    callback=_days_callback,
+    help="New days, comma-separated: full names or mon,tue,… in any case",
+)
+@click.option("--enable/--disable", "enabled", default=None, help="Turn the entry on or off")
+@force_option
+@network_option
+@click.pass_context
+def schedule_update(
+    ctx: click.Context,
+    profile_identifier: str,
+    schedule_id: str,
+    name: Optional[str],
+    start: Optional[str],
+    end: Optional[str],
+    days: Optional[List[str]],
+    enabled: Optional[bool],
+    force: Optional[bool],
+    network_id: Optional[str],
+) -> None:
+    """Change one schedule entry for a profile.
+
+    Only the options given are changed; the rest keep their current values.
+
+    \b
+    Arguments:
+      PROFILE_IDENTIFIER  Profile ID or name
+      SCHEDULE_ID          Schedule id, or the tail of its `url`
+                            (see `eero profile schedule show`)
+
+    \b
+    This write has not been verified against a live network. The SDK reads
+    the entry, merges your changes and sends the whole entry back, so an
+    edit someone else makes in between is overwritten. Check the result
+    with `eero profile schedule show`.
+
+    \b
+    Examples:
+      eero profile schedule update "Kids" 123456 --start 20:30
+      eero profile schedule update "Kids" 123456 --days sat,sun --disable
+    """
+    changes: Dict[str, Any] = {
+        key: value
+        for key, value in (
+            ("name", name),
+            ("start", start),
+            ("end", end),
+            ("days", days),
+            ("enabled", enabled),
+        )
+        if value is not None
+    }
+    if not changes:
+        raise click.UsageError(
+            "Nothing to change: pass at least one of --name, --start, --end, --days, "
+            "--enable/--disable."
+        )
+
+    cli_ctx = apply_options(ctx, network_id=network_id, force=force)
+    console = cli_ctx.err_console
+    spec = get_write_spec("profile schedule update")
+    cli_ctx.active_write_spec = spec
+
+    def comparable(values: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            key: _day_key(value) if key == "days" else value
+            for key, value in values.items()
+            if key in changes
+        }
+
+    async def run_cmd() -> None:
+        async def update_one(client: EeroClient) -> None:
+            target = await _require_profile(client, cli_ctx, profile_identifier, console)
+
+            with cli_ctx.status("Finding schedule..."):
+                schedules = await _read_schedules(client, cli_ctx, target["id"])
+
+            match = _find_schedule(schedules, schedule_id)
+            if match is None:
+                console.print(f"[red]Schedule '{schedule_id}' not found[/red]")
+                console.print(f"[dim]Try: eero profile schedule show {profile_identifier}[/dim]")
+                sys.exit(ExitCode.NOT_FOUND)
+
+            match_url = _schedule_url(match)
+            if match_url is None:
+                console.print(
+                    f"[red]Schedule '{schedule_id}' has no schedule URL; refusing to update[/red]"
+                )
+                sys.exit(ExitCode.GENERIC_ERROR)
+
+            try:
+                require_write_confirmation(
+                    spec,
+                    target=f"{match.get('name') or schedule_id} "
+                    f"({target.get('name') or profile_identifier})",
+                    ctx=SafetyContext(
+                        force=cli_ctx.force,
+                        non_interactive=cli_ctx.non_interactive,
+                        dry_run=cli_ctx.dry_run,
+                    ),
+                    console=cli_ctx.err_console,
+                )
+            except SafetyError as e:
+                cli_ctx.renderer.render_error(e.message)
+                sys.exit(e.exit_code)
+
+            async def read() -> Any:
+                return comparable(match)
+
+            async def write() -> Any:
+                with cli_ctx.status("Updating schedule..."):
+                    return await client.update_schedule(match_url, **changes)
+
+            await write_if_changed(
+                read,
+                comparable(changes),
+                write,
+                force=cli_ctx.force,
+                console=console,
+                read_command=f"eero profile schedule show {profile_identifier}",
+            )
+
+        await run_with_client(update_one)
 
     asyncio.run(run_cmd())
 
@@ -1196,29 +1452,26 @@ def schedule_delete(
                 sys.exit(ExitCode.NOT_FOUND)
 
             with cli_ctx.status("Finding schedule..."):
-                raw_schedule = await client.get_schedules(target["id"], cli_ctx.network_id)
+                schedules = await _read_schedules(client, cli_ctx, target["id"])
 
-            data = extract_data(raw_schedule) if isinstance(raw_schedule, dict) else raw_schedule
-            schedules = data if isinstance(data, list) else []
-
-            # `update_schedule`/`delete_schedule` reject a bare id (migration
-            # plan §2.5 decision 4); the caller must pass the envelope. Match
-            # on the schedule's own `id` field when present, else the tail of
-            # its `url`, and hand the whole entry to `delete_schedule`.
-            match = None
-            for entry in schedules:
-                if not isinstance(entry, dict):
-                    continue
-                if entry.get("id") == schedule_id or (
-                    extract_id_from_url(entry.get("url")) == schedule_id
-                ):
-                    match = entry
-                    break
+            # `delete_schedule` rejects a bare id and, since eero-api 8.4.4,
+            # any envelope that is not a schedule's own (e.g. the profile
+            # envelope `create_schedule` returns). Match on the element's
+            # `id` when present, else the tail of its `url`, and pass only
+            # that element's own schedule URL.
+            match = _find_schedule(schedules, schedule_id)
 
             if match is None:
                 console.print(f"[red]Schedule '{schedule_id}' not found[/red]")
                 console.print(f"[dim]Try: eero profile schedule show {profile_identifier}[/dim]")
                 sys.exit(ExitCode.NOT_FOUND)
+
+            match_url = _schedule_url(match)
+            if match_url is None:
+                console.print(
+                    f"[red]Schedule '{schedule_id}' has no schedule URL; refusing to delete[/red]"
+                )
+                sys.exit(ExitCode.GENERIC_ERROR)
 
             spec = get_write_spec("profile schedule delete")
             cli_ctx.active_write_spec = spec
@@ -1238,7 +1491,7 @@ def schedule_delete(
                 sys.exit(e.exit_code)
 
             with cli_ctx.status("Deleting schedule..."):
-                result = await client.delete_schedule(match)
+                result = await client.delete_schedule(match_url)
 
             meta = result.get("meta", {}) if isinstance(result, dict) else {}
             if meta.get("code") == 200 or result:
@@ -1361,12 +1614,13 @@ def devices_set(
 @profile_group.group(name="dns")
 @click.pass_context
 def profile_dns_group(ctx: click.Context) -> None:
-    """Per-profile DNS domain policy (Eero Plus).
+    """Per-profile DNS domain policy and content filters (Eero Plus).
 
     \b
     Commands:
-      allow - Allow a domain for a profile
-      block - Block a domain for a profile
+      allow   - Allow a domain for a profile
+      block   - Block a domain for a profile
+      filters - Content-category filters (show / set)
     """
     pass
 
@@ -1439,7 +1693,9 @@ def profile_dns_allow(
                     )
                 except EeroException as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
@@ -1523,7 +1779,9 @@ def profile_dns_block(
                     )
                 except EeroException as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]This feature requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
@@ -1535,5 +1793,314 @@ def profile_dns_block(
                 sys.exit(ExitCode.GENERIC_ERROR)
 
         await run_with_client(block)
+
+    asyncio.run(run_cmd())
+
+
+# ==================== DNS Content Filters ====================
+
+#: The content-category flags `set_profile_content_filters` accepts, from the
+#: SDK's own `PROFILE_CONTENT_FILTER_FLAGS` (eero-api 8.5.0). The API discards
+#: unknown keys with a 200, so the CLI validates against this set too.
+CONTENT_FILTER_FLAGS: Tuple[str, ...] = tuple(sorted(PROFILE_CONTENT_FILTER_FLAGS))
+
+_CONTENT_FILTER_REQUIREMENT = (
+    "Content filters need Eero Plus, and changes apply only while the network's "
+    "DNS-policy subsystem is enabled (premium_dns.dns_policies_enabled). "
+    "A capability flag (capabilities.<name>.capable) only means the feature is "
+    "available, not that it is on."
+)
+
+
+def _unified_content_filters(data: Any) -> Optional[Dict[str, bool]]:
+    """Return ``data.unified_content_filters.dns_policies`` as flag -> bool, or None.
+
+    This is where `get_profile_dns_policies` carries the ten flags that
+    `set_profile_content_filters` writes (the legacy four under
+    ``data.dns_policies`` are a subset). Non-boolean values are dropped.
+    """
+    unified = data.get("unified_content_filters") if isinstance(data, dict) else None
+    flags = unified.get("dns_policies") if isinstance(unified, dict) else None
+    if not isinstance(flags, dict):
+        return None
+    return {key: value for key, value in flags.items() if isinstance(value, bool)}
+
+
+async def _dns_policies_enabled(client: EeroClient, cli_ctx: EeroCliContext) -> Optional[bool]:
+    """Read ``premium_dns.dns_policies_enabled`` from the network, or None if unknown.
+
+    This is the subsystem switch, not ``capabilities.<name>.capable`` (which
+    only says the feature is available). Advisory only: a failed read is
+    reported as unknown rather than failing the command.
+    """
+    try:
+        raw = await client.get_network(cli_ctx.network_id)
+    except EeroException as e:
+        _LOGGER.debug("Could not read premium_dns.dns_policies_enabled: %s", e)
+        return None
+    data = extract_data(raw) if isinstance(raw, dict) else None
+    premium_dns = data.get("premium_dns") if isinstance(data, dict) else None
+    value = premium_dns.get("dns_policies_enabled") if isinstance(premium_dns, dict) else None
+    return value if isinstance(value, bool) else None
+
+
+def _warn_if_dns_policies_disabled(cli_ctx: EeroCliContext, enabled: Optional[bool]) -> None:
+    """Warn on stderr when the DNS-policy subsystem is known to be off."""
+    if enabled is False:
+        cli_ctx.err_console.print(
+            "[yellow]Warning:[/yellow] the DNS-policy subsystem is off on this network "
+            "(premium_dns.dns_policies_enabled is false); content filters are not applied, "
+            "and the API may accept a change without applying it."
+        )
+
+
+async def _read_profile_dns_policies(
+    client: EeroClient, cli_ctx: EeroCliContext, profile_id: str
+) -> Any:
+    """Read a profile's DNS policies; exit PREMIUM_REQUIRED when the API says so."""
+    try:
+        raw = await client.get_profile_dns_policies(profile_id, cli_ctx.network_id)
+    except EeroPremiumRequiredException:
+        cli_ctx.err_console.print("[yellow]This feature requires Eero Plus[/yellow]")
+        sys.exit(ExitCode.PREMIUM_REQUIRED)
+    return extract_data(raw) if isinstance(raw, dict) else raw
+
+
+@profile_dns_group.group(name="filters")
+@click.pass_context
+def profile_dns_filters_group(ctx: click.Context) -> None:
+    """Per-profile content-category filters (Eero Plus).
+
+    \b
+    Commands:
+      show - Show a profile's content filters
+      set  - Turn content filters on or off (unverified write)
+
+    \b
+    Flags:
+      block_gaming_content, block_illegal_content, block_messaging_content,
+      block_pornographic_content, block_shopping_content, block_social_content,
+      block_streaming_content, block_violent_content, safe_search_enabled,
+      youtube_restricted
+
+    \b
+    Requires Eero Plus, and changes apply only while the network's DNS-policy
+    subsystem is enabled (premium_dns.dns_policies_enabled).
+    """
+    pass
+
+
+@profile_dns_filters_group.command(name="show")
+@click.argument("profile_identifier")
+@output_option
+@network_option
+@click.pass_context
+def profile_dns_filters_show(
+    ctx: click.Context, profile_identifier: str, output: Optional[str], network_id: Optional[str]
+) -> None:
+    """Show a profile's content-category filters.
+
+    Also shows whether the network's DNS-policy subsystem is enabled
+    (premium_dns.dns_policies_enabled), which the filters need to apply.
+
+    \b
+    Arguments:
+      PROFILE_IDENTIFIER  Profile ID or name
+
+    \b
+    Examples:
+      eero profile dns filters show "Kids"
+      eero profile dns filters show "Kids" --output json
+    """
+    cli_ctx = apply_options(ctx, output=output, network_id=network_id)
+    console = cli_ctx.console
+    schema = "eero.profile.dns.filters.show/v1"
+
+    async def run_cmd() -> None:
+        async def show(client: EeroClient) -> None:
+            target = await _require_profile(client, cli_ctx, profile_identifier, console)
+
+            with cli_ctx.status("Getting content filters..."):
+                data = await _read_profile_dns_policies(client, cli_ctx, target["id"])
+                subsystem_enabled = await _dns_policies_enabled(client, cli_ctx)
+
+            flags = _unified_content_filters(data) or {}
+            unified = data.get("unified_content_filters") if isinstance(data, dict) else None
+            filters_set = (
+                unified.get("is_content_filters_set") if isinstance(unified, dict) else None
+            )
+            view = {
+                "profile": target.get("name"),
+                "dns_policies_enabled": subsystem_enabled,
+                "is_content_filters_set": filters_set,
+                "filters": {flag: flags.get(flag) for flag in CONTENT_FILTER_FLAGS},
+            }
+
+            _warn_if_dns_policies_disabled(cli_ctx, subsystem_enabled)
+
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(view, schema)
+            elif cli_ctx.is_list_output():
+                cli_ctx.renderer.render_text(view, schema)
+            else:
+                table = Table(title=f"Content Filters: {target.get('name') or profile_identifier}")
+                table.add_column("Flag", style="cyan")
+                table.add_column("State")
+                for flag in CONTENT_FILTER_FLAGS:
+                    state = flags.get(flag)
+                    if state is None:
+                        shown = "[dim]unknown[/dim]"
+                    else:
+                        shown = "[green]on[/green]" if state else "[dim]off[/dim]"
+                    table.add_row(flag, shown)
+                console.print(table)
+                subsystem = {True: "enabled", False: "disabled", None: "unknown"}[subsystem_enabled]
+                console.print(f"[bold]DNS-policy subsystem:[/bold] {subsystem}")
+                console.print(f"[dim]{_CONTENT_FILTER_REQUIREMENT}[/dim]")
+
+        await run_with_client(show)
+
+    asyncio.run(run_cmd())
+
+
+@profile_dns_filters_group.command(name="set")
+@click.argument("profile_identifier")
+@click.option(
+    "--enable",
+    "enable_flags",
+    multiple=True,
+    type=click.Choice(CONTENT_FILTER_FLAGS),
+    metavar="FLAG",
+    help="Flag to turn on (repeatable)",
+)
+@click.option(
+    "--disable",
+    "disable_flags",
+    multiple=True,
+    type=click.Choice(CONTENT_FILTER_FLAGS),
+    metavar="FLAG",
+    help="Flag to turn off (repeatable)",
+)
+@force_option
+@network_option
+@click.pass_context
+def profile_dns_filters_set(
+    ctx: click.Context,
+    profile_identifier: str,
+    enable_flags: Tuple[str, ...],
+    disable_flags: Tuple[str, ...],
+    force: Optional[bool],
+    network_id: Optional[str],
+) -> None:
+    """Turn a profile's content-category filters on or off.
+
+    Reads the current filters first and sends only the flags that differ;
+    flags you do not name are left as they are.
+
+    \b
+    Arguments:
+      PROFILE_IDENTIFIER  Profile ID or name
+
+    \b
+    Flags (for --enable / --disable):
+      block_gaming_content, block_illegal_content, block_messaging_content,
+      block_pornographic_content, block_shopping_content, block_social_content,
+      block_streaming_content, block_violent_content, safe_search_enabled,
+      youtube_restricted
+
+    \b
+    Requirements and caveats:
+      - Eero Plus. Changes apply only while the network's DNS-policy
+        subsystem is enabled (premium_dns.dns_policies_enabled); with it
+        off, the API may accept the change and apply nothing.
+      - This write has not been verified against a live network, and
+        whether it restarts any eero has not been characterised. Check the
+        result with `eero profile dns filters show`.
+
+    \b
+    Examples:
+      eero profile dns filters set "Kids" --enable block_gaming_content
+      eero profile dns filters set "Kids" --enable safe_search_enabled \\
+          --disable block_social_content
+    """
+    overlap = sorted(set(enable_flags) & set(disable_flags))
+    if overlap:
+        raise click.UsageError(
+            f"Flag(s) given to both --enable and --disable: {', '.join(overlap)}"
+        )
+    desired: Dict[str, bool] = {flag: True for flag in enable_flags}
+    desired.update({flag: False for flag in disable_flags})
+    if not desired:
+        raise click.UsageError("Nothing to change: pass at least one --enable or --disable FLAG.")
+
+    cli_ctx = apply_options(ctx, network_id=network_id, force=force)
+    console = cli_ctx.err_console
+    spec = get_write_spec("profile dns filters set")
+    cli_ctx.active_write_spec = spec
+
+    async def run_cmd() -> None:
+        async def set_filters(client: EeroClient) -> None:
+            target = await _require_profile(client, cli_ctx, profile_identifier, console)
+
+            with cli_ctx.status("Checking the DNS-policy subsystem..."):
+                subsystem_enabled = await _dns_policies_enabled(client, cli_ctx)
+            console.print(f"[dim]{_CONTENT_FILTER_REQUIREMENT}[/dim]")
+            _warn_if_dns_policies_disabled(cli_ctx, subsystem_enabled)
+
+            changes = ", ".join(
+                f"{flag}={'on' if state else 'off'}" for flag, state in sorted(desired.items())
+            )
+            try:
+                require_write_confirmation(
+                    spec,
+                    target=f"{target.get('name') or profile_identifier}: {changes}",
+                    ctx=SafetyContext(
+                        force=cli_ctx.force,
+                        non_interactive=cli_ctx.non_interactive,
+                        dry_run=cli_ctx.dry_run,
+                    ),
+                    console=cli_ctx.err_console,
+                )
+            except SafetyError as e:
+                cli_ctx.renderer.render_error(e.message)
+                sys.exit(e.exit_code)
+
+            current: Dict[str, Optional[bool]] = {}
+
+            async def read() -> Dict[str, Optional[bool]]:
+                with cli_ctx.status("Reading current content filters..."):
+                    data = await _read_profile_dns_policies(client, cli_ctx, target["id"])
+                flags = _unified_content_filters(data) or {}
+                current.update({flag: flags.get(flag) for flag in desired})
+                return dict(current)
+
+            async def write() -> Any:
+                # Send only what differs (all requested flags under --force
+                # when nothing does): the endpoint takes a partial body.
+                body = {
+                    flag: state for flag, state in desired.items() if current.get(flag) != state
+                }
+                with cli_ctx.status("Setting content filters..."):
+                    try:
+                        return await client.set_profile_content_filters(
+                            target["id"], body or dict(desired), cli_ctx.network_id
+                        )
+                    except EeroPremiumRequiredException:
+                        cli_ctx.err_console.print(
+                            "[yellow]This feature requires Eero Plus[/yellow]"
+                        )
+                        sys.exit(ExitCode.PREMIUM_REQUIRED)
+
+            wanted: Dict[str, Optional[bool]] = dict(desired)
+            await write_if_changed(
+                read,
+                wanted,
+                write,
+                force=cli_ctx.force,
+                console=console,
+                read_command=f"eero profile dns filters show {profile_identifier}",
+            )
+
+        await run_with_client(set_filters)
 
     asyncio.run(run_cmd())

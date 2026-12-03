@@ -182,7 +182,7 @@ with the command and the read-back output; the list of affected commands is in
 
 ### "Applying this change reboots every eero on the network"
 
-DNS, security, SQM, MLO and DHCP writes, `network reboot` and `eero updates apply`
+DNS, security, MLO and DHCP writes, `network reboot` and `eero updates apply`
 restart the whole mesh a few minutes after the command returns. The prompt asks you
 to type `REBOOT`; `--force` skips the prompt but still prints the warning. Plan the
 outage — every client loses Wi-Fi for a couple of minutes.

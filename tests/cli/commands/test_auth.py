@@ -998,12 +998,55 @@ class TestAuthStatusHelpers:
             ({"data": []}, None),
             ({"data": {"networks": [{"name": "no id"}]}}, None),
             ({}, None),
+            # Nested container (eero-api 8.5.1 handles it upstream); indexing
+            # the container directly used to raise KeyError: 0 here.
+            ({"data": {"networks": {"count": 1, "data": [{"id": "n1"}]}}}, "n1"),
+            ({"data": {"networks": {"count": 0, "data": []}}}, None),
+            # Multi-Admin (eero-api 8.4.2): admin networks are appended after
+            # the owned ones, so the owned network is still picked first.
+            (
+                {
+                    "data": {
+                        "networks": {
+                            "count": 2,
+                            "data": [
+                                {"url": "/2.2/networks/owned1", "name": "Home"},
+                                {"url": "/2.2/networks/admin9", "name": "Parents"},
+                            ],
+                        }
+                    }
+                },
+                "owned1",
+            ),
         ],
     )
     def test_first_network_id(self, response, expected):
         from eeroctl.commands.auth import _first_network_id
 
         assert _first_network_id(response) == expected
+
+    def test_session_reuse_counts_networks_not_envelope_keys(self):
+        """`_try_reuse_session` used to print len(envelope) (always 2)."""
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        from eeroctl.commands.auth import _try_reuse_session
+
+        client = MagicMock()
+        client.get_networks = AsyncMock(
+            return_value={
+                "meta": {"code": 200},
+                "data": {"networks": {"count": 3, "data": [{"id": "a"}, {"id": "b"}, {"id": "c"}]}},
+            }
+        )
+        console = MagicMock()
+        cli_ctx = MagicMock()
+
+        with patch("eeroctl.commands.auth.Confirm.ask", return_value=True):
+            assert asyncio.run(_try_reuse_session(client, console, cli_ctx)) is True
+
+        printed = " ".join(str(c.args[0]) for c in console.print.call_args_list if c.args)
+        assert "Found 3 network(s)" in printed
 
 
 class TestOfferResend:

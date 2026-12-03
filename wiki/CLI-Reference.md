@@ -17,7 +17,7 @@ eero
 │   └── status       # Check authentication status (--offline, --check)
 │
 ├── network          # Network management
-│   ├── list         # List all networks
+│   ├── list         # List all networks (owned first, then ones you administer via Multi-Admin)
 │   ├── use <id>     # Set preferred network
 │   ├── show         # Show network details
 │   ├── rename       # Rename network (SSID)
@@ -83,8 +83,8 @@ eero
 │   │   └── set [--band-2-4 M] [--band-5 M]  # M ∈ WPA2|WPA2_WPA3|WPA3; reboots the network
 │   ├── sqm          # Smart Queue Management
 │   │   ├── show
-│   │   ├── enable                           # reboots the network
-│   │   └── disable                          # reboots the network
+│   │   ├── enable                           # reads first; no reboot
+│   │   └── disable                          # reads first; no reboot
 │   ├── guest        # Guest network (writes disconnect guest clients)
 │   │   ├── show
 │   │   ├── enable
@@ -238,13 +238,17 @@ eero
 │   │   ├── block <app>...                   # replaces the whole list; unverified
 │   │   └── unblock <app>...                 # replaces the whole list; unverified
 │   ├── devices set <id> <device>...         # replaces the profile's device list; unverified
-│   ├── dns          # Per-profile domain policy (Eero Plus); unverified
-│   │   ├── allow <id> <domain> [--override] [--delete]
-│   │   └── block <id> <domain> [--override] [--delete]
+│   ├── dns          # Per-profile domain policy and content filters (Eero Plus)
+│   │   ├── allow <id> <domain> [--override] [--delete]     # unverified
+│   │   ├── block <id> <domain> [--override] [--delete]     # unverified
+│   │   └── filters  # Content-category filters
+│   │       ├── show <id>                    # The ten flags + whether DNS policies are on
+│   │       └── set <id> [--enable FLAG]… [--disable FLAG]…   # unverified
 │   └── schedule     # Internet schedule
-│       ├── show <id>                        # List of schedules
-│       ├── set <id> --start <HH:MM> --end <HH:MM> [--days mon,tue,…]   # "Bedtime" schedule; read-first; unverified
-│       ├── delete <id> <schedule-id>        # One schedule entry; unverified
+│       ├── show <id>                        # List of schedules, each with its id
+│       ├── set <id> --start <HH:MM> --end <HH:MM> [--days mon,tue,…]   # "Bedtime" schedule; read-first
+│       ├── update <id> <schedule-id> [--name] [--start] [--end] [--days] [--enable|--disable]   # unverified
+│       ├── delete <id> <schedule-id>        # One schedule entry
 │       └── clear <id>
 │
 ├── activity         # Activity data (Eero Plus)
@@ -323,6 +327,7 @@ IANA name (e.g. `Europe/Lisbon`), defaults to UTC.
 | `network notifications unread` | — | read | `data.has_unread`. |
 | `network notifications history` | `--cursor C` | read | Paginated like `network events`. |
 | `network dns policy show` | — | read | Eero Plus. `data.allowed_list` / `data.blocked_list`. Not a DNS write; no reboot. |
+| `network sqm show` | — | read | Reads the network's `data.sqm` boolean. `json`/`yaml` carry `{"enabled": <bool>}`, not the whole network object. No Upload/Download lines: the API has no bandwidth fields. |
 | `network members list` | — | read | `data.members`. Verified. |
 | `network members invites` | — | read (unverified) | Pending invites. Some accounts get `403` here even though they can list members: prints "Not permitted for this account." and exits `4` (structured: `{"error": "not_permitted"}`). |
 | `network dhcp show` | — | read | `dhcp`, `lease`, `connection`, `ip_settings`, `wan_type` from the network envelope. |
@@ -335,9 +340,11 @@ IANA name (e.g. `Europe/Lisbon`), defaults to UTC.
 | `network guest password clear` | `--force` | write · **MEDIUM** · verified · disconnects guest clients | Read-back: `eero network guest show`. |
 | `eero led brightness <id> <0-100>` | — | write · **LOW** · verified | Now read-first like `led on/off`: skips the write when brightness already matches (`--force` writes anyway). |
 | `network speedtest run` | — | write · **LOW** · verified | Prints "Speed test started; results in ~1 min via `eero network speedtest history --limit 1`". |
-| `profile schedule set <id>` | `PROFILE_IDENTIFIER`, `--start HH:MM` **required**, `--end HH:MM` **required**, `--days mon,tue,…` (comma-separated; omitted = every day), `--force` | write · **MEDIUM** · unverified · no reboot | Rewired: creates or replaces the profile's **Bedtime** schedule. Read-first: compares start/end/days with the existing Bedtime entry and skips when equal. Read-back: `eero profile schedule show`. |
-| `profile schedule delete <id> <schedule-id>` | `PROFILE_IDENTIFIER`, `SCHEDULE_ID` (the entry's `id`, or the tail of its `url` from `schedule show`), `--force` | write · **MEDIUM** · unverified · no reboot | Unknown schedule id → exit `5`. Read-back: `eero profile schedule show <profile>`. |
+| `profile schedule set <id>` | `PROFILE_IDENTIFIER`, `--start HH:MM` **required**, `--end HH:MM` **required**, `--days mon,tue,…` (comma-separated, full names or three-letter abbreviations in any case; omitted = every day; an invalid day exits `2`), `--force` | write · **MEDIUM** · verified · no reboot | Manages the one **Bedtime** entry; names are sent capitalised (the API requires it). Read-first: compares start/end/days (case-insensitively) with the existing Bedtime entry and skips when equal. With none, creates it (live-verified). With one that differs, changes it in place through `update_schedule` instead of creating a duplicate — that path is **unverified** and non-atomic (read-merge-write), so the prompt names `profile schedule update` and shows the unverified note. Read-back: `eero profile schedule show <profile>`. |
+| `profile schedule update <id> <schedule-id>` | `PROFILE_IDENTIFIER`, `SCHEDULE_ID` (the id `schedule show` prints, i.e. the tail of the entry's `url`), any of `--name`, `--start HH:MM`, `--end HH:MM`, `--days mon,tue,…`, `--enable` / `--disable`; `--force` | write · **MEDIUM** · unverified · no reboot | Only the fields given change. No field at all → exit `2`. Skips the write when the entry already matches. Non-atomic read-merge-write: an edit made elsewhere in between is overwritten. Read-back: `eero profile schedule show <profile>`. |
+| `profile schedule delete <id> <schedule-id>` | `PROFILE_IDENTIFIER`, `SCHEDULE_ID` (the id `schedule show` prints, i.e. the tail of the entry's `url`), `--force` | write · **MEDIUM** · verified · no reboot | Only the schedule's own URL is sent; an entry whose `url` is not a schedule URL is refused (exit `1`). Unknown schedule id → exit `5`. Read-back: `eero profile schedule show <profile>`. |
 | `profile devices set <id> <device>…` | `PROFILE_IDENTIFIER`, one or more `DEVICES` (id, MAC or name; every one must resolve or the command exits `5` before writing), `--force` | write · **MEDIUM** · unverified · no reboot | **Replaces** the profile's whole device assignment. Read-first: skips when the resolved set already matches. Read-back: `eero profile show <profile>`. |
+| `network sqm enable\|disable` | `--force` | write · **MEDIUM** · verified · no reboot | Plain Y/N prompt; no `REBOOT` phrase. `set_sqm` is live-verified upstream (eero-api 8.4.3); no node rebooted there (one network, not a guarantee). Read-first: skips when SQM is already in the requested state, even with `--force` (it skips only the prompt). Read-back: `eero network sqm show`. |
 | `profile dns allow <id> <domain>` | `PROFILE_IDENTIFIER`, `DOMAIN`, `--override` (override an existing block), `--delete` (remove from the allow list), `--force` | write · **MEDIUM** · unverified · no reboot | Eero Plus (`11` without it). Read-back: `eero profile show <profile>`. |
 | `profile dns block <id> <domain>` | same, `--override` overrides an existing allow, `--delete` removes from the block list | write · **MEDIUM** · unverified · no reboot | Eero Plus. Read-back: `eero profile show <profile>`. |
 | `network forwards create` | `--config-json '{…}'` **required** (non-empty JSON object, sent verbatim; the SDK does not document the fields), `--force` | write · **MEDIUM** · unverified · no reboot | Malformed or empty JSON → exit `2` before any prompt. Read-back: `eero network forwards list`. |
@@ -515,8 +522,8 @@ text comes from it, not from each command.
 | **LOW** | none | Cosmetic and per-device writes: `device rename`, `device type set`, `eero led *` (incl. `cycle`), `eero nightlight *` (incl. `override`), `eero location set`, `profile create`, `network speedtest run`, `troubleshoot diagnostics run`, `network notifications set/mark-read`, `network usage report set` |
 | **MEDIUM — disconnects clients** | Y/N: "Proceed with `<command>` (disconnects connected clients) on `<target>`?" | `network rename`, `network guest enable/disable/set`, `network guest password set/clear`, `network security hide-5g disable` — connected (or guest) clients drop and reconnect |
 | **MEDIUM — reboots this eero** | Y/N: "… (reboots this eero) …" | `eero reboot <id>`, `eero ports cycle --reboot` — one node restarts |
-| **MEDIUM** (other) | Y/N: "Proceed with `<command>` on `<target>`?" | `device block/unblock/pause/unpause`, `profile pause/unpause/rename/devices set/dns allow/block/apps */schedule set/clear/delete`, `network backup enable/disable`, `network support bundle export`, `network security thread/passpoint/proxied-nodes *`, `eero updates hour set`, `network ddns *`, `network thread set`, `network forwards create/update/delete`, `network dhcp reservation create/update/delete`, `eero pppoe set`, `eero ports cycle`, `eero port`, `network dns policy allow/block/allow-cnames`, `network members invite create/update/delete/respond`, `network members promote/cancel-pending-admin`, `network power-saving schedules create/update/delete`, `network backup access-points add/update/delete/rearrange/check/discover --start`, `network subnets filters set`, `account name set`, `account email set/verify`, `account phone set/verify`, `account consents`, `account push set` |
-| **HIGH — reboots the mesh** | Type `REBOOT`. Before the prompt: "Warning: Applying this change reboots every eero on the network. All clients lose Wi-Fi and internet while the mesh restarts. The outage begins a few minutes after this command returns, not immediately." | `network dns mode set / clear / caching *`, `network security wpa3 / band-steering / upnp / ipv6 *`, `network security mlo set`, `network sqm enable/disable`, `network dhcp set`, `network dhcp connection-mode set`, `network dhcp nat-randomization *`, `network reboot`, `eero updates apply`, `network wpa3 set`, `network security fast-transition enable/disable`, `network power-saving enable/disable`, `network subnets set/delete`, `network wan multistaticip set`, `network wan secondary set`, `device wan-access` |
+| **MEDIUM** (other) | Y/N: "Proceed with `<command>` on `<target>`?" | `device block/unblock/pause/unpause`, `profile pause/unpause/rename/devices set/dns allow/block/dns filters set/apps */schedule set/update/clear/delete`, `network backup enable/disable`, `network support bundle export`, `network sqm enable/disable`, `network security thread/passpoint/proxied-nodes *`, `eero updates hour set`, `network ddns *`, `network thread set`, `network forwards create/update/delete`, `network dhcp reservation create/update/delete`, `eero pppoe set`, `eero ports cycle`, `eero port`, `network dns policy allow/block/allow-cnames`, `network members invite create/update/delete/respond`, `network members promote/cancel-pending-admin`, `network power-saving schedules create/update/delete`, `network backup access-points add/update/delete/rearrange/check/discover --start`, `network subnets filters set`, `account name set`, `account email set/verify`, `account phone set/verify`, `account consents`, `account push set` |
+| **HIGH — reboots the mesh** | Type `REBOOT`. Before the prompt: "Warning: Applying this change reboots every eero on the network. All clients lose Wi-Fi and internet while the mesh restarts. The outage begins a few minutes after this command returns, not immediately." | `network dns mode set / clear / caching *`, `network security wpa3 / band-steering / upnp / ipv6 *`, `network security mlo set`, `network dhcp set`, `network dhcp connection-mode set`, `network dhcp nat-randomization *`, `network reboot`, `eero updates apply`, `network wpa3 set`, `network security fast-transition enable/disable`, `network power-saving enable/disable`, `network subnets set/delete`, `network wan multistaticip set`, `network wan secondary set`, `device wan-access` |
 | **HIGH** (other phrase) | Type the named phrase | `profile delete` → `DELETE`; `network password set/clear` and `network security hide-5g enable` → `DISCONNECT`; `network members remove-admin` → `REMOVE` (removing someone's admin role is irreversible from this command) |
 
 The HIGH prompt reads "⚠ Warning: You are about to `<command>` (`<consequence>`)
@@ -568,8 +575,8 @@ is in [Migration](Migration#unverified-commands).
 
 Writes the SDK has verified (no note): `eero led on/off/brightness`, `device type set`,
 `network guest enable/disable/set`, `network guest password set/clear`,
-`network speedtest run`, `eero reboot`, `device pause/unpause`, `device rename`,
-`device unblock`. Every other write command in the tree above is unverified.
+`network speedtest run`, `network sqm enable/disable`, `profile schedule set/clear/delete`,
+`eero reboot`, `device pause/unpause`, `device rename`, `device unblock`. Every other write command in the tree above is unverified.
 
 ### Scripting Mode
 
@@ -583,7 +590,7 @@ eero eero reboot "Living Room" --non-interactive
 Use `--force` or `--yes` to skip confirmations:
 
 ```bash
-# Proceeds without prompting; the reboot warning still goes to stderr
+# Proceeds without prompting; warnings still go to stderr
 eero network sqm disable --force
 ```
 

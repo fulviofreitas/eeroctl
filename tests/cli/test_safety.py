@@ -495,11 +495,13 @@ class TestWriteSpecsRegistry:
         "profile pause",
         "profile unpause",
         "profile schedule set",
+        "profile schedule update",
         "profile schedule clear",
         "profile schedule delete",
         "profile devices set",
         "profile dns allow",
         "profile dns block",
+        "profile dns filters set",
         "eero reboot",
         "eero led on",
         "eero led off",
@@ -675,8 +677,12 @@ class TestWriteSpecsRegistry:
         "pause_profile": ["profile pause", "profile unpause"],
         "set_profile_blocked_applications": ["profile apps block", "profile apps unblock"],
         "enable_bedtime": ["profile schedule set"],
+        # `schedule set` updates an existing "Bedtime" entry in place; that
+        # path is confirmed under the unverified "profile schedule update" spec.
+        "update_schedule": ["profile schedule update"],
         "clear_profile_schedule": ["profile schedule clear"],
         "delete_schedule": ["profile schedule delete"],
+        "set_profile_content_filters": ["profile dns filters set"],
         "set_profile_devices": ["profile devices set"],
         "create_forward": ["network forwards create"],
         "update_forward": ["network forwards update"],
@@ -827,8 +833,6 @@ class TestWriteSpecsRegistry:
             "network dns clear",
             "network dns caching enable",
             "network dns caching disable",
-            "network sqm enable",
-            "network sqm disable",
             "network security wpa3 enable",
             "network security wpa3 disable",
             "network security band-steering enable",
@@ -881,7 +885,27 @@ class TestWriteSpecsRegistry:
             "eero led off",
             "eero led brightness",
             "network speedtest run",
+            # eero-api 8.4.3: set_sqm live-verified.
+            "network sqm enable",
+            "network sqm disable",
+            # eero-api 8.4.4: create_schedule / delete_schedule live-verified.
+            "profile schedule set",
+            "profile schedule clear",
+            "profile schedule delete",
         }
+
+    def test_still_unverified_after_eero_api_8_5(self):
+        """update_schedule and set_profile_content_filters keep their warning upstream."""
+        for command in ("profile schedule update", "profile dns filters set"):
+            assert get_write_spec(command).status == WriteStatus.UNVERIFIED
+
+    def test_sqm_is_no_longer_a_mesh_reboot_write(self):
+        """No node rebooted when set_sqm was live-verified (eero-api 8.4.3)."""
+        for command in ("network sqm enable", "network sqm disable"):
+            spec = get_write_spec(command)
+            assert spec.reboots == "none"
+            assert spec.risk == OperationRisk.MEDIUM
+            assert spec.phrase is None
 
     def test_get_write_spec_unknown_command_raises(self):
         """An unregistered command path raises KeyError, not a silent default."""
@@ -904,7 +928,7 @@ class TestRequireWriteConfirmation:
     def test_mesh_reboot_warning_printed_before_force_check(self, mock_console):
         """The mesh-reboot warning prints even under --force (dns.py's contract, generalised)."""
         ctx = SafetyContext(force=True)
-        spec = get_write_spec("network sqm enable")
+        spec = get_write_spec("network security wpa3 enable")
 
         result = require_write_confirmation(spec, "network", ctx=ctx, console=mock_console)
 
@@ -914,7 +938,7 @@ class TestRequireWriteConfirmation:
 
     def test_mesh_reboot_warning_text_matches_constant(self, mock_console):
         ctx = SafetyContext(force=True)
-        spec = get_write_spec("network sqm enable")
+        spec = get_write_spec("network security wpa3 enable")
 
         require_write_confirmation(spec, "network", ctx=ctx, console=mock_console)
 
@@ -966,7 +990,10 @@ class TestRequireWriteConfirmation:
     def test_high_risk_prompts_for_the_registered_phrase(self, mock_prompt, mock_console):
         mock_prompt.return_value = "REBOOT"
         ctx = SafetyContext()
-        spec = get_write_spec("network sqm enable")
+        # A mesh-reboot write (HIGH, typed REBOOT). Not SQM: since eero-api
+        # 8.4.3 SQM is a MEDIUM Y/N write, and an unpatched Confirm.ask fed
+        # by this MagicMock console re-prompts forever.
+        spec = get_write_spec("network security wpa3 enable")
 
         result = require_write_confirmation(spec, "network", ctx=ctx, console=mock_console)
 

@@ -470,23 +470,24 @@ WRITE_SPECS: Dict[str, WriteSpec] = _build_registry(
             read_command="eero network dns show",
             phrase="REBOOT",
         ),
-        # -- network sqm: `set_sqm` is not in the SDK's live-verified
-        # allowlist and is a documented mesh-reboot write. --
+        # -- network sqm: `set_sqm` is live-verified since eero-api 8.4.3
+        # (flat `{"sqm": <bool>}` body; the old query-parameter form was a
+        # silent no-op). No node rebooted in that verification, so it is no
+        # longer classed as a mesh-reboot write; the command still reads
+        # first and skips an unchanged write. --
         "network sqm enable": WriteSpec(
             command="network sqm enable",
-            risk=OperationRisk.HIGH,
-            status=WriteStatus.UNVERIFIED,
-            reboots="mesh",
+            risk=OperationRisk.MEDIUM,
+            status=WriteStatus.VERIFIED,
+            reboots="none",
             read_command="eero network sqm show",
-            phrase="REBOOT",
         ),
         "network sqm disable": WriteSpec(
             command="network sqm disable",
-            risk=OperationRisk.HIGH,
-            status=WriteStatus.UNVERIFIED,
-            reboots="mesh",
+            risk=OperationRisk.MEDIUM,
+            status=WriteStatus.VERIFIED,
+            reboots="none",
             read_command="eero network sqm show",
-            phrase="REBOOT",
         ),
         # -- network security: wpa3/band-steering/upnp/ipv6 are mesh-reboot
         # writes (lifted from MEDIUM, Q3 decided); thread stays MEDIUM. --
@@ -785,9 +786,11 @@ WRITE_SPECS: Dict[str, WriteSpec] = _build_registry(
             reboots="none",
             read_command="eero device list",
         ),
-        # -- profile: none of rename/delete/pause/schedule are in the
-        # SDK's live-verified allowlist (only `pause_device` is verified,
-        # not `pause_profile`). Risk levels are unchanged from 2.x. --
+        # -- profile: none of rename/delete/pause are in the SDK's
+        # live-verified allowlist (only `pause_device` is verified, not
+        # `pause_profile`). Risk levels are unchanged from 2.x. Schedule
+        # create/delete are live-verified since eero-api 8.4.4; schedule
+        # update is not (see "profile schedule update" below). --
         "profile rename": WriteSpec(
             command="profile rename",
             risk=OperationRisk.MEDIUM,
@@ -840,24 +843,45 @@ WRITE_SPECS: Dict[str, WriteSpec] = _build_registry(
             reboots="none",
             read_command="eero profile show <profile>",
         ),
-        "profile schedule set": WriteSpec(
-            command="profile schedule set",
+        # -- profile dns filters: `set_profile_content_filters` (eero-api
+        # 8.5.0) is an uncharacterised write; Eero Plus, and it only applies
+        # while `premium_dns.dns_policies_enabled` is on. --
+        "profile dns filters set": WriteSpec(
+            command="profile dns filters set",
             risk=OperationRisk.MEDIUM,
             status=WriteStatus.UNVERIFIED,
             reboots="none",
-            read_command="eero profile schedule show",
+            read_command="eero profile dns filters show <profile>",
+        ),
+        # -- profile schedule: `create_schedule` (behind `enable_bedtime`)
+        # and `delete_schedule` (also behind `clear_profile_schedule`) are
+        # live-verified since eero-api 8.4.4. `update_schedule` is a
+        # non-atomic read-merge-write that is not. --
+        "profile schedule set": WriteSpec(
+            command="profile schedule set",
+            risk=OperationRisk.MEDIUM,
+            status=WriteStatus.VERIFIED,
+            reboots="none",
+            read_command="eero profile schedule show <profile>",
+        ),
+        "profile schedule update": WriteSpec(
+            command="profile schedule update",
+            risk=OperationRisk.MEDIUM,
+            status=WriteStatus.UNVERIFIED,
+            reboots="none",
+            read_command="eero profile schedule show <profile>",
         ),
         "profile schedule clear": WriteSpec(
             command="profile schedule clear",
             risk=OperationRisk.MEDIUM,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
-            read_command="eero profile schedule show",
+            read_command="eero profile schedule show <profile>",
         ),
         "profile schedule delete": WriteSpec(
             command="profile schedule delete",
             risk=OperationRisk.MEDIUM,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
             read_command="eero profile schedule show <profile>",
         ),

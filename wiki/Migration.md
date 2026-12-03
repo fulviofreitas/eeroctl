@@ -19,7 +19,8 @@ and environment-variable names all changed.
 | script `eero auth status --output list` or `--output json` | [Renamed / rewired](#renamed--rewired) (`auth status`) |
 | script on exit codes | [Exit codes](#exit-codes) — auth is now `3` everywhere, rate-limit is `1` |
 | set `EERO_*` environment variables | [Environment variables](#environment-variables) — they never worked; the real names are `EEROCTL_*` |
-| run `network security … --force` or `network sqm … --force` unattended | [Behaviour changes](#behaviour-changes) — these writes reboot the mesh, and now say so |
+| run `network security … --force` unattended | [Behaviour changes](#behaviour-changes) — these writes reboot the mesh, and now say so |
+| script `network sqm`, `profile schedule` or `network list`, or want the new `profile dns filters` / `profile schedule update` | [Changes with the eero-api 8.5.2 update](#changes-with-the-eero-api-852-update) |
 | use `network sqm set` | [Removed commands](#removed-commands) |
 | use `network guest set --password` | [Renamed / rewired](#renamed--rewired) |
 | script `eero eero nightlight schedule --on-time/--off-time` | [Renamed / rewired](#renamed--rewired) — the flags are now `--on`/`--off` |
@@ -75,7 +76,9 @@ rewired to the SDK's Bedtime helper: it creates or replaces the entry named
 **Bedtime**, reads the current list first and skips the write when start, end and days
 already match (`--days` omitted means every day). New: `profile schedule delete
 <profile> <schedule-id>` removes one entry by its `id` or by the tail of its `url`
-as printed by `schedule show`. Both are MEDIUM tier and unverified.
+as printed by `schedule show`. Both are MEDIUM tier. (As of the eero-api 8.5.2 update
+`set` and `delete` are verified; see
+[Changes with the eero-api 8.5.2 update](#changes-with-the-eero-api-852-update).)
 
 ### `eero nightlight schedule`: `--on-time`/`--off-time` → `--on`/`--off`
 
@@ -189,19 +192,22 @@ the feature (`404` from the API). Exit `5` is reserved for a wrong id.
 Like `led on/off`, `led brightness` now reads the current value and skips the write
 when it already matches (`--force` writes anyway).
 
-### Security and SQM toggles ask for `REBOOT`
+### Security toggles ask for `REBOOT`
+<!-- anchor: security-and-sqm-toggles-ask-for-reboot -->
 
 eero-api 8 documents that every settings-class write reboots every eero on the network.
 eeroctl now treats those writes the way it already treated DNS writes:
 
-- `network security wpa3|band-steering|upnp|ipv6 enable|disable` and
-  `network sqm enable|disable` move from a Y/N prompt to the **HIGH** tier: you type
+- `network security wpa3|band-steering|upnp|ipv6 enable|disable` move from a Y/N
+  prompt to the **HIGH** tier: you type
   `REBOOT` to confirm, and the prompt names the outage ("Warning: Applying this
   change reboots every eero on the network. All clients lose Wi-Fi and internet while
   the mesh restarts. The outage begins a few minutes after this command returns, not
   immediately."). The new mesh-reboot writes — `network security mlo set`,
   `network dhcp set / connection-mode set / nat-randomization *`, `network reboot`,
-  `eero updates apply` — start life at this tier.
+  `eero updates apply` — start life at this tier. (`network sqm enable|disable` was
+  briefly at this tier on 3.0.0; it is MEDIUM again, see
+  [Changes with the eero-api 8.5.2 update](#changes-with-the-eero-api-852-update).)
 - `--force` still skips the prompt, but the reboot warning is **still printed to
   stderr**, exactly as `network dns` did in 2.x. Scripts that pass `--force` keep
   working; they just see one extra stderr line.
@@ -248,7 +254,7 @@ the command line — on reads as well as writes, so the export is visible on the
 next command (`--quiet` suppresses the notice only). Where the force came from is
 tracked internally only (`force_source`); it is not part of any command's output.
 **Do not export `EEROCTL_FORCE` globally in a shell profile** — set it per job or per
-command (`EEROCTL_FORCE=1 eero network sqm disable`).
+command (`EEROCTL_FORCE=1 eero network security upnp disable`).
 
 ### Generic output masks sensitive keys
 
@@ -427,6 +433,60 @@ If you already deleted the backup, `eero auth login` is the only path.
 
 ---
 
+## Changes with the eero-api 8.5.2 update
+
+eeroctl now pins eero-api **8.5.2** (was 8.4.1).
+
+- **`network sqm enable|disable` is MEDIUM again.** `set_sqm` is live-verified
+  upstream (eero-api 8.4.3, flat JSON body; the old form was a silent no-op). The
+  prompt is a plain Y/N: no typed `REBOOT`, no mesh-reboot warning, no unverified
+  note. No node rebooted in upstream's live verification (one network, not a
+  guarantee). The command still reads first and skips an unchanged write, now
+  also under `--force` (which skips only the prompt; it used to re-send the toggle).
+  `network sqm show` now reads the network's `data.sqm` boolean (it used to read a
+  field that does not exist, so it always showed disabled); `--output json` is
+  `{"enabled": <bool>}` (`null`, shown as "Unknown", when the network carries no
+  boolean `sqm`) instead of the whole network object, and the Upload/Download
+  lines are gone because the API has no bandwidth fields. Scripts that typed `REBOOT`
+  for SQM, or parsed the old JSON, need updating.
+- **`profile schedule set --days`** accepts full names or three-letter abbreviations
+  in any case (`mon`, `TUE`, `Wednesday`) and sends capitalised names, which the API
+  requires since eero-api 8.4.4 (lowercase was refused with `400`). An invalid day is
+  a usage error (exit `2`). Comparison with the existing Bedtime is case-insensitive.
+- **Bedtime is changed in place.** If a "Bedtime" entry exists and differs,
+  `profile schedule set` now changes it through `update_schedule` instead of creating
+  a duplicate; that path is unverified and non-atomic (read-merge-write), and the
+  prompt names `profile schedule update` and shows the unverified note. With no
+  Bedtime it is created through `enable_bedtime` (live-verified). A disabled Bedtime
+  with matching times counts as a change: `set` turns it back on. A Bedtime entry
+  with no schedule URL is refused (exit `1`) rather than duplicated. `set`, `clear`
+  and `delete` are verified writes.
+- **New `profile schedule update <profile> <schedule-id>`** with `--name`, `--start`,
+  `--end`, `--days` and `--enable`/`--disable`: MEDIUM, unverified, no reboot. Only the
+  fields given change; none at all exits `2`; it skips when the entry already matches.
+- **`profile schedule show`** lists days capitalised and shows each entry's id (the
+  tail of its URL). Since eero-api 8.4.4 entries have no `id` field, so this is the id
+  `delete` and `update` take. `delete` sends only the schedule's own URL and refuses
+  (exit `1`) an entry whose `url` is not a schedule URL.
+- **New `profile dns filters show|set`** (Eero Plus). `show` prints the ten content
+  flags, `is_content_filters_set` and `dns_policies_enabled` (from the network's
+  `premium_dns`); JSON schema `eero.profile.dns.filters.show/v1`; exit `11` without
+  Eero Plus. `set --enable FLAG … --disable FLAG …` is MEDIUM, unverified; it reads
+  first and sends only the flags that differ; the same flag in both lists exits `2`.
+  It needs Eero Plus **and** `premium_dns.dns_policies_enabled` (a warning is printed
+  on stderr when that is off); a `capabilities.<name>.capable` of true only means the
+  feature is available, not switched on.
+- **`network list`** also includes networks the account administers through eero
+  Multi-Admin (eero-api 8.4.2), after the owned ones. They are not labelled. The first
+  (owned) network is still the default pick after login, and login no longer crashes
+  on the nested `{"count", "data"}` networks container.
+- **"requires Eero Plus" goes to stderr.** `activity history|categories`,
+  `network backup show|enable|disable|status`, `profile apps …` and `profile dns allow|block|filters`
+  printed the notice on stdout, so `--output json` produced non-JSON stdout. stdout is
+  now empty in that case; the exit code is still `11`.
+
+---
+
 ## Unverified commands
 
 Every write below is marked *unverified* by eero-api 8.0.3: the SDK sends the request
@@ -439,7 +499,6 @@ prompt.
 | Command | SDK method | Tier | Read-back command |
 |---------|------------|------|-------------------|
 | `network dns mode set` / `clear` / `caching enable\|disable` | `set_dns_mode`, `set_custom_dns`, `clear_custom_dns`, `set_dns_caching` | HIGH, reboots the mesh | `eero network dns show` |
-| `network sqm enable\|disable` | `set_sqm` | HIGH, reboots the mesh | `eero network sqm show` |
 | `network security wpa3\|band-steering\|upnp\|ipv6 enable\|disable` | `set_wpa3`, `set_band_steering`, `set_upnp`, `set_ipv6` | HIGH, reboots the mesh | `eero network security show` |
 | `network security mlo set` | `set_mlo_mode` | HIGH, reboots the mesh | `eero network security show` |
 | `network security thread enable\|disable` | `set_thread_enabled` | MEDIUM | `eero network security show` |
@@ -465,9 +524,9 @@ prompt.
 | `profile apps block\|unblock` | `set_profile_blocked_applications` (replaces the whole list) | MEDIUM | `eero profile apps list` |
 | `profile devices set` | `set_profile_devices` (replaces the whole assignment) | MEDIUM | `eero profile show <profile>` |
 | `profile dns allow\|block` | `allow_domain_for_profiles`, `block_domain_for_profiles` | MEDIUM | `eero profile show <profile>` |
-| `profile schedule set` | `enable_bedtime` | MEDIUM | `eero profile schedule show` |
-| `profile schedule clear` | `clear_profile_schedule` | MEDIUM | `eero profile schedule show` |
-| `profile schedule delete` | `delete_schedule` | MEDIUM | `eero profile schedule show <profile>` |
+| `profile schedule set` (only when it changes an existing Bedtime) | `update_schedule` (non-atomic read-merge-write) | MEDIUM | `eero profile schedule show <profile>` |
+| `profile schedule update` | `update_schedule` (non-atomic read-merge-write) | MEDIUM | `eero profile schedule show <profile>` |
+| `profile dns filters set` | `set_profile_content_filters` | MEDIUM, reboots `none` (reboot behaviour uncharacterised upstream) | `eero profile dns filters show <profile>` |
 | `eero location set` | `set_location` | LOW | `eero eero show <id>` |
 | `eero pppoe set` | `set_pppoe` | MEDIUM | `eero eero show <id>` |
 | `eero ports cycle` | `node_action(POWER_CYCLE_ALL_PORTS)` | MEDIUM | `eero eero list` |
@@ -512,7 +571,8 @@ no confirmation; on some accounts it returns `403` and eeroctl exits `4` with
 Writes **not** in this table are live-verified by the SDK: `eero led on|off|brightness`,
 `device type set <id> <type>`, `network guest enable|disable|set`, `network guest password set|clear`,
 `network speedtest run`, `eero reboot`, `device pause|unpause`, `device rename`,
-`device unblock`.
+`device unblock`, `network sqm enable|disable`, `profile schedule clear|delete`, and
+`profile schedule set` when it creates the Bedtime entry.
 
 ---
 

@@ -77,7 +77,9 @@ def backup_show(ctx: click.Context) -> None:
                     raw_backup = await client.get_backup_internet(cli_ctx.network_id)
                 except Exception as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]Backup internet requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]Backup internet requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
@@ -119,7 +121,6 @@ def backup_disable(ctx: click.Context, force: bool) -> None:
 
 def _set_backup(cli_ctx: EeroCliContext, enable: bool, force: bool) -> None:
     """Set backup internet state."""
-    console = cli_ctx.console
     action = "enable" if enable else "disable"
     effective_force = force or cli_ctx.force
     spec = get_write_spec(f"network backup {action}")
@@ -147,7 +148,9 @@ def _set_backup(cli_ctx: EeroCliContext, enable: bool, force: bool) -> None:
                         raw_backup = await client.get_backup_internet(cli_ctx.network_id)
                     except EeroException as e:
                         if isinstance(e, EeroPremiumRequiredException):
-                            console.print("[yellow]Backup internet requires Eero Plus[/yellow]")
+                            cli_ctx.err_console.print(
+                                "[yellow]Backup internet requires Eero Plus[/yellow]"
+                            )
                             sys.exit(ExitCode.PREMIUM_REQUIRED)
                         raise
                 backup_data = extract_data(raw_backup) if isinstance(raw_backup, dict) else {}
@@ -163,7 +166,9 @@ def _set_backup(cli_ctx: EeroCliContext, enable: bool, force: bool) -> None:
                         return await client.set_backup_internet(enable, cli_ctx.network_id)
                     except EeroException as e:
                         if isinstance(e, EeroPremiumRequiredException):
-                            console.print("[yellow]Backup internet requires Eero Plus[/yellow]")
+                            cli_ctx.err_console.print(
+                                "[yellow]Backup internet requires Eero Plus[/yellow]"
+                            )
                             sys.exit(ExitCode.PREMIUM_REQUIRED)
                         raise
 
@@ -197,7 +202,9 @@ def backup_status(ctx: click.Context) -> None:
                     raw_events = await client.get_cellular_backup_events(cli_ctx.network_id)
                 except Exception as e:
                     if isinstance(e, EeroPremiumRequiredException):
-                        console.print("[yellow]Backup internet requires Eero Plus[/yellow]")
+                        cli_ctx.err_console.print(
+                            "[yellow]Backup internet requires Eero Plus[/yellow]"
+                        )
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 

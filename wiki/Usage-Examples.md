@@ -332,22 +332,35 @@ eero profile devices set "Kids" "Kids Tablet" aa:bb:cc:dd:ee:ff
 eero profile dns block "Kids" example.com
 eero profile dns allow "Kids" example.com --override     # allow despite a block
 eero profile dns block "Kids" example.com --delete       # remove from the block list
+
+# Per-profile content-category filters (Eero Plus; changes apply only while
+# premium_dns.dns_policies_enabled is on)
+eero profile dns filters show "Kids"
+eero profile dns filters set "Kids" --enable block_gaming_content
+eero profile dns filters set "Kids" --enable safe_search_enabled --disable block_social_content
 ```
 
 ### Schedules
 
 `profile schedule set` manages one entry named **Bedtime**; it reads the current
-list first and skips the write when nothing would change.
+list first and skips the write when nothing would change. With no Bedtime it creates
+one; with a Bedtime that differs it changes that entry in place (through
+`profile schedule update`, which is unverified) rather than adding a second one.
+`--days` takes full names or three-letter abbreviations in any case.
 
 ```bash
-# Show the profile's schedules (a list; each entry has an id and a url)
+# Show the profile's schedules (a list; each entry is shown with its id)
 eero profile schedule show "Kids"
 
-# Bedtime every day, 21:00–07:00 (Y/N prompt; unverified note)
+# Bedtime every day, 21:00–07:00 (Y/N prompt)
 eero profile schedule set "Kids" --start 21:00 --end 07:00
 
-# School nights only
+# School nights only (mon, TUE or Wednesday all work)
 eero profile schedule set "Kids" --start 21:00 --end 07:00 --days mon,tue,wed,thu,sun
+
+# Change one entry; only the options you give are changed (Y/N prompt; unverified note)
+eero profile schedule update "Kids" 123456 --start 20:30
+eero profile schedule update "Kids" 123456 --days sat,sun --disable
 
 # Delete one entry by its id (from `schedule show`)
 eero profile schedule delete "Kids" 123456
@@ -454,7 +467,7 @@ eero network dhcp reservation delete <reservation-id> --delete-forwards   # or -
 ## Mesh-wide Writes (`REBOOT`)
 
 `network dhcp set`, `dhcp connection-mode set`, `dhcp nat-randomization *`,
-`security mlo set`, `network reboot`, `eero updates apply` and the DNS/SQM/security
+`security mlo set`, `network reboot`, `eero updates apply` and the DNS/security
 toggles all restart every eero. The prompt looks like this (warnings and prompt on
 stderr, the last two lines on stdout):
 
