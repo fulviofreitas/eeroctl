@@ -270,10 +270,14 @@ def _first_network_id(networks_response: dict[str, Any]) -> Optional[str]:
     `extract_networks` unwraps (indexing the container directly raised
     ``KeyError: 0``).
     """
-    network_list = extract_networks(networks_response)
-    if not network_list or not isinstance(network_list[0], dict):
+    network_list: Any = extract_networks(networks_response)
+    # A payload that is not a list of objects has no first network to pick;
+    # that is "nothing to remember", not an error.
+    if not network_list or not isinstance(network_list, list):
         return None
     first_network = network_list[0]
+    if not isinstance(first_network, dict):
+        return None
     net_id = first_network.get("id")
     if not net_id and first_network.get("url"):
         net_id = str(first_network["url"]).rstrip("/").split("/")[-1]
@@ -281,13 +285,17 @@ def _first_network_id(networks_response: dict[str, Any]) -> Optional[str]:
 
 
 async def _save_preferred_network(client: EeroClient) -> None:
-    """Best-effort: remember the first network as the preferred one."""
+    """Best-effort: remember the first network as the preferred one.
+
+    The login already succeeded, so a failure here (the SDK could not list the
+    networks, or the config file could not be written) is only logged.
+    """
     try:
         net_id = _first_network_id(await client.get_networks())
         if net_id:
             set_preferred_network(net_id)
             logger.debug("Saved preferred network: %s", net_id)
-    except Exception as ex:
+    except (EeroException, OSError) as ex:
         logger.debug("Could not get networks for preferred: %s", ex)
 
 
@@ -443,7 +451,7 @@ def auth_clear(ctx: click.Context, force: bool) -> None:
             try:
                 config_file.unlink()
                 logger.debug("Deleted config file: %s", config_file)
-            except Exception as ex:
+            except OSError as ex:
                 logger.debug("Failed to delete config file: %s", ex)
 
         console.print("[bold green]Authentication data cleared[/bold green]")
@@ -491,9 +499,20 @@ def _check_keyring_available() -> bool:
         token = keyring.get_password(KEYRING_SERVICE_NAME, KEYRING_ACCOUNT_NAME)
         return token is not None
     except Exception:
-        # keyring backends raise a wide, platform-specific variety of errors
-        # (missing backend, locked keychain, ...); "not available" for any
-        # of them is the correct fallback, not an EeroException.
+        # Deliberately broad: a keyring backend is not required to raise
+        # KeyringError (or OSError). In keyring 25.7.0, SecretService lets
+        # secretstorage's SecretServiceNotAvailableException through when there
+        # is no D-Bus session, libsecret re-raises GLib.Error and Windows
+        # re-raises pywintypes.error; a backend named by PYTHON_KEYRING_BACKEND
+        # or keyringrc.cfg that cannot load raises RuntimeError, ImportError or
+        # AttributeError out of get_password() itself. Those types come from
+        # packages that exist on only some platforms (secretstorage: Linux,
+        # PyGObject: optional, pywin32: Windows), so no single tuple can name
+        # them, and each one means "no credential to report"; narrowing would
+        # turn `eero auth status` into a traceback on whichever platform's
+        # backend was left out. eero-api reads the same record (service
+        # "eero-api", account "auth-tokens") behind the same broad catch, in
+        # KeyringStorage.load (eero/api/auth_storage.py).
         return False
 
 

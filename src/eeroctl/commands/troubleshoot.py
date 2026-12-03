@@ -13,6 +13,7 @@ from typing import Optional
 
 import click
 from eero import EeroClient
+from eero.exceptions import EeroException
 from rich.panel import Panel
 from rich.table import Table
 
@@ -31,6 +32,16 @@ from ..transformers import (
 from ..utils import with_client
 
 DoctorCheck = tuple[str, str, str]
+
+# What a doctor check that normalizes a response reports as a failed check
+# rather than a crash: an SDK/transport failure, or an AttributeError from a
+# transformer handed a payload whose `data` (or a field it reads) is not the
+# JSON type the API documents, e.g. a string where an object belongs. It is the
+# only exception those transformers raise for such input (the tests sweep
+# malformed shapes to prove it); anything else is a bug and propagates. The
+# diagnostics and Eero Plus checks read nothing that can raise on the dict
+# envelope the SDK returns, so they catch EeroException alone.
+_PARSED_CHECK_ERRORS = (EeroException, AttributeError)
 
 
 def _get_network_status(network: dict) -> str:
@@ -295,7 +306,7 @@ async def _check_network_status(client: EeroClient, network_id: Optional[str]) -
         if "online" in status.lower() or "connected" in status.lower():
             return ("Network Status", "pass", status)
         return ("Network Status", "fail", status)
-    except Exception as e:
+    except _PARSED_CHECK_ERRORS as e:
         return ("Network Status", "fail", str(e))
 
 
@@ -312,7 +323,7 @@ async def _check_mesh_nodes(client: EeroClient, network_id: Optional[str]) -> Do
         if online_count > 0:
             return ("Mesh Nodes", "warn", f"{online_count}/{total_count} online")
         return ("Mesh Nodes", "fail", f"0/{total_count} online")
-    except Exception as e:
+    except _PARSED_CHECK_ERRORS as e:
         return ("Mesh Nodes", "fail", str(e))
 
 
@@ -324,7 +335,7 @@ async def _check_connected_devices(client: EeroClient, network_id: Optional[str]
         normalized_devices = [normalize_device(d) for d in devices]
         connected = sum(1 for d in normalized_devices if d.get("connected"))
         return ("Connected Devices", "info", f"{connected} devices")
-    except Exception as e:
+    except _PARSED_CHECK_ERRORS as e:
         return ("Connected Devices", "warn", str(e))
 
 
@@ -333,7 +344,7 @@ async def _check_diagnostics_api(client: EeroClient, network_id: Optional[str]) 
     try:
         _ = await client.get_diagnostics(network_id)
         return ("Diagnostics API", "pass", "Available")
-    except Exception:
+    except EeroException:
         return ("Diagnostics API", "warn", "Not available")
 
 
@@ -354,7 +365,7 @@ async def _check_eero_plus(client: EeroClient, network_id: Optional[str]) -> Doc
             if any(hint in key.lower() for hint in ("premium", "eero_plus", "plus"))
         )
         return ("Eero Plus", "info", "Active" if is_premium else "Not active")
-    except Exception:
+    except EeroException:
         return ("Eero Plus", "info", "Unknown")
 
 
