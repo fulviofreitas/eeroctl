@@ -441,7 +441,8 @@ eeroctl now pins eero-api **8.5.2** (was 8.4.1).
   upstream (eero-api 8.4.3, flat JSON body; the old form was a silent no-op). The
   prompt is a plain Y/N: no typed `REBOOT`, no mesh-reboot warning, no unverified
   note. No node rebooted in upstream's live verification (one network, not a
-  guarantee). The command still reads first and skips an unchanged write.
+  guarantee). The command still reads first and skips an unchanged write, now
+  also under `--force` (which skips only the prompt; it used to re-send the toggle).
   `network sqm show` now reads the network's `data.sqm` boolean (it used to read a
   field that does not exist, so it always showed disabled); `--output json` is
   `{"enabled": <bool>}` (`null`, shown as "Unknown", when the network carries no
@@ -479,6 +480,10 @@ eeroctl now pins eero-api **8.5.2** (was 8.4.1).
   Multi-Admin (eero-api 8.4.2), after the owned ones. They are not labelled. The first
   (owned) network is still the default pick after login, and login no longer crashes
   on the nested `{"count", "data"}` networks container.
+- **"requires Eero Plus" goes to stderr.** `activity history|categories`,
+  `network backup show|enable|disable|status`, `profile apps …` and `profile dns allow|block|filters`
+  printed the notice on stdout, so `--output json` produced non-JSON stdout. stdout is
+  now empty in that case; the exit code is still `11`.
 
 ---
 
