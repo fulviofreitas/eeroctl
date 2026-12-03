@@ -2,12 +2,13 @@
  * Commitlint Configuration
  * 
  * Enforces Conventional Commits specification for semantic versioning.
+ * CommonJS on purpose: there is no package.json, so Node loads a .js file as CommonJS.
  * @see https://www.conventionalcommits.org/
  * @see https://github.com/conventional-changelog/commitlint
  */
 
-export default {
-  extends: ['@commitlint/config-conventional'],
+module.exports = {
+  'extends': ['@commitlint/config-conventional'],
   
   rules: {
     // Type must be one of the following
