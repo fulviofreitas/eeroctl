@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.1](https://github.com/fulviofreitas/eeroctl/compare/v3.7.0...v3.7.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* clear Codacy High/Error findings ([#165](https://github.com/fulviofreitas/eeroctl/issues/165)) ([78dd148](https://github.com/fulviofreitas/eeroctl/commit/78dd148353425f0a4e2a368604f0465149d0c8e6))
+
+### 📚 Documentation
+
+* **wiki:** refresh live-test list and flag power-saving day format ([#164](https://github.com/fulviofreitas/eeroctl/issues/164)) ([8380ab0](https://github.com/fulviofreitas/eeroctl/commit/8380ab0a4ba77996b42a6943e84802fc27faa05b))
+
 ## [3.7.0](https://github.com/fulviofreitas/eeroctl/compare/v3.6.1...v3.7.0) (2026-12-03)
 
 ### ✨ Features
