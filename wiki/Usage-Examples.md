@@ -345,7 +345,7 @@ eero profile dns filters set "Kids" --enable safe_search_enabled --disable block
 `profile schedule set` manages one entry named **Bedtime**; it reads the current
 list first and skips the write when nothing would change. With no Bedtime it creates
 one; with a Bedtime that differs it changes that entry in place (through
-`profile schedule update`, which is unverified) rather than adding a second one.
+`profile schedule update`) rather than adding a second one.
 `--days` takes full names or three-letter abbreviations in any case.
 
 ```bash
@@ -528,10 +528,8 @@ eero troubleshoot diagnostics run --device "Kids Tablet"      # no prompt (LOW)
 
 `power-saving enable/disable` restarts the mesh (type `REBOOT`); the schedule CRUD
 commands do not and only ask Y/N. Days are collected as a **repeated `--day`**, not a
-comma-separated list, and sent to the API exactly as typed. The day format this
-endpoint accepts has not been confirmed (the app's schema leaves it untyped). Profile
-schedules are a separate endpoint that requires capitalised full names (`Monday`), so
-if `mon` is refused with `400`, try `--day Monday`.
+comma-separated list. `mon`, `MON` and `Monday` all work: the CLI sends the
+capitalised full name, which is the only form the API accepts.
 
 ```bash
 # What is configured today
