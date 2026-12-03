@@ -10,15 +10,16 @@ Commands:
   toggle itself -- `api/power_saving.py:54` documents this as the read
   source).
 - eero network power-saving schedules create -- create_power_saving_schedule
-  (client.py:2837); MEDIUM + unverified
+  (client.py:2837); MEDIUM + verified
 - eero network power-saving schedules update <id> -- update_power_saving_schedule
-  (client.py:2858); MEDIUM + unverified; >=1 field required
+  (client.py:2858); MEDIUM + verified; >=1 field required
 - eero network power-saving schedules delete <id> -- delete_power_saving_schedule
-  (client.py:2881); MEDIUM + unverified
+  (client.py:2881); MEDIUM + verified
 
-`days` is typed `Any` on the facade and forwarded to the API unchanged, with
-no documented shape (`api/power_saving.py:132-134`); the CLI collects it as
-repeatable `--day` values rather than guessing a single-string format.
+`days` is a list of capitalised full day names (live-verified 2026-12-03:
+"Monday" accepted; "mon" and "monday" refused with `error.form.errors`). The
+CLI collects repeatable `--day` values, accepts full names or three-letter
+abbreviations in any case, and sends the canonical names (`eeroctl.days`).
 """
 
 import asyncio
@@ -28,6 +29,7 @@ from typing import Any, Optional, Tuple
 import click
 from eero import EeroClient
 
+from ...days import repeated_day_callback
 from ...exit_codes import ExitCode
 from ...formatting.power_saving import print_power_saving_schedules
 from ...options import apply_options, common_options, force_option, network_option
@@ -201,8 +203,9 @@ def power_saving_schedules_list(
     "--day",
     "days",
     multiple=True,
+    callback=repeated_day_callback,
     required=True,
-    help="A day the schedule applies to. Repeat for multiple days.",
+    help="A day the schedule applies to (Monday or mon, any case). Repeat for multiple days.",
 )
 @click.option("--start-time", "start_time", required=True, help="The schedule's start time.")
 @click.option("--end-time", "end_time", required=True, help="The schedule's end time.")
@@ -275,7 +278,8 @@ def power_saving_schedules_create(
     "--day",
     "days",
     multiple=True,
-    help="A day the schedule applies to. Repeat for multiple days.",
+    callback=repeated_day_callback,
+    help="A day the schedule applies to (Monday or mon, any case). Repeat for multiple days.",
 )
 @click.option("--start-time", "start_time", default=None, help="The schedule's new start time.")
 @click.option("--end-time", "end_time", default=None, help="The schedule's new end time.")
