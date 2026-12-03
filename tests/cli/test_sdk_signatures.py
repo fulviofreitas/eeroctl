@@ -111,7 +111,13 @@ SDK_CALL_SITES: list[tuple[str, tuple[Any, ...], dict[str, Any], str]] = [
         {},
         "profile.py:600,655 (client.py:2559)",
     ),
-    ("enable_bedtime", ("pid", "22:00", "07:00", ["mon", "tue"], "nid"), {}, "profile.py:813"),
+    # Days are capitalised since eero-api 8.4.4 (`--days` is normalised).
+    (
+        "enable_bedtime",
+        ("pid", "22:00", "07:00", ["Monday", "Tuesday"], "nid"),
+        {},
+        "profile.py:schedule_set",
+    ),
     ("get_profile_devices", ("pid", "nid"), {}, "profile.py:devices_set (client.py:2271)"),
     (
         "set_profile_devices",
@@ -135,13 +141,34 @@ SDK_CALL_SITES: list[tuple[str, tuple[Any, ...], dict[str, Any], str]] = [
     # which returns a *list* of pause sub-resources (client.py:1983).
     ("get_schedules", ("pid", "nid"), {}, "profile.py:719"),
     ("clear_profile_schedule", ("pid", "nid"), {}, "profile.py:870"),
-    # `delete_schedule` takes the schedule envelope/URL, not a bare id
-    # (migration plan §2.5 decision 4; client.py:2042).
+    # `delete_schedule`/`update_schedule` are given the schedule's own URL
+    # only -- never a bare id, never the profile envelope `create_schedule`
+    # returns (refused since eero-api 8.4.4).
     (
         "delete_schedule",
-        ({"url": "/2.2/networks/nid/profiles/pid/schedules/sid"},),
+        ("/2.2/networks/nid/profiles/pid/schedules/sid",),
         {},
         "profile.py:schedule_delete",
+    ),
+    (
+        "update_schedule",
+        ("/2.2/networks/nid/profiles/pid/schedules/sid",),
+        {"start": "21:00", "end": "07:00", "days": ["Monday"], "enabled": True},
+        "profile.py:schedule_set (existing Bedtime)",
+    ),
+    (
+        "update_schedule",
+        ("/2.2/networks/nid/profiles/pid/schedules/sid",),
+        {"name": "Homework", "enabled": False},
+        "profile.py:schedule_update",
+    ),
+    # -- profile dns filters (eero-api 8.5.0) -----------------------------
+    ("get_profile_dns_policies", ("pid", "nid"), {}, "profile.py:profile_dns_filters_*"),
+    (
+        "set_profile_content_filters",
+        ("pid", {"block_gaming_content": True}, "nid"),
+        {},
+        "profile.py:profile_dns_filters_set",
     ),
     # -- troubleshoot.py ------------------------------------------------
     (
