@@ -801,7 +801,7 @@ WRITE_SPECS: Dict[str, WriteSpec] = _build_registry(
         "profile delete": WriteSpec(
             command="profile delete",
             risk=OperationRisk.HIGH,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
             read_command="eero profile list",
             phrase="DELETE",
@@ -867,7 +867,7 @@ WRITE_SPECS: Dict[str, WriteSpec] = _build_registry(
         "profile schedule update": WriteSpec(
             command="profile schedule update",
             risk=OperationRisk.MEDIUM,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
             read_command="eero profile schedule show <profile>",
         ),
@@ -1060,12 +1060,13 @@ WRITE_SPECS: Dict[str, WriteSpec] = _build_registry(
             reboots="none",
             read_command="eero device list",
         ),
-        # -- profile create: `create_profile` is not in the live-verified
-        # allowlist. --
+        # -- profile create: live-verified 2026-12-03 (eero-api 8.5.3), as
+        # were profile delete, profile schedule update and the power-saving
+        # schedule create/update/delete writes. --
         "profile create": WriteSpec(
             command="profile create",
             risk=OperationRisk.LOW,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
             read_command="eero profile list",
         ),
@@ -1366,21 +1367,21 @@ WRITE_SPECS: Dict[str, WriteSpec] = _build_registry(
         "network power-saving schedules create": WriteSpec(
             command="network power-saving schedules create",
             risk=OperationRisk.MEDIUM,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
             read_command="eero network power-saving schedules list",
         ),
         "network power-saving schedules update": WriteSpec(
             command="network power-saving schedules update",
             risk=OperationRisk.MEDIUM,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
             read_command="eero network power-saving schedules list",
         ),
         "network power-saving schedules delete": WriteSpec(
             command="network power-saving schedules delete",
             risk=OperationRisk.MEDIUM,
-            status=WriteStatus.UNVERIFIED,
+            status=WriteStatus.VERIFIED,
             reboots="none",
             read_command="eero network power-saving schedules list",
         ),

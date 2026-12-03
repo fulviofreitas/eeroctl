@@ -354,7 +354,8 @@ class TestScheduleSetUpdatesExistingBedtime:
         mock_client.enable_bedtime.assert_not_called()
         mock_client.update_schedule.assert_not_called()
 
-    def test_update_path_shows_the_unverified_note(self, runner: CliRunner) -> None:
+    def test_update_path_no_longer_shows_the_unverified_note(self, runner: CliRunner) -> None:
+        """update_schedule was live-verified on 2026-12-03 (eero-api 8.5.3)."""
         mock_client = _client(
             get_profiles=_PROFILES_RESPONSE,
             get_schedules={"meta": {"code": 200}, "data": [_bedtime(start="22:00")]},
@@ -364,7 +365,9 @@ class TestScheduleSetUpdatesExistingBedtime:
         with patch("eeroctl.utils.EeroClient", return_value=mock_client):
             result = runner.invoke(cli, _set_args("--days", "mon,tue", "--force"))
 
-        assert "has not been verified" in result.stderr
+        assert result.exit_code == 0
+        mock_client.update_schedule.assert_awaited_once()
+        assert "has not been verified" not in result.output
 
     def test_create_path_is_verified_and_prints_no_unverified_note(self, runner: CliRunner) -> None:
         mock_client = _client(
@@ -428,7 +431,8 @@ class TestScheduleUpdate:
         assert "already configured" in result.output.lower()
         mock_client.update_schedule.assert_not_called()
 
-    def test_is_an_unverified_write(self, runner: CliRunner) -> None:
+    def test_is_a_verified_write(self, runner: CliRunner) -> None:
+        """Live-verified on 2026-12-03 (eero-api 8.5.3): no unverified note."""
         mock_client = _client(
             get_profiles=_PROFILES_RESPONSE,
             get_schedules={"meta": {"code": 200}, "data": [_bedtime()]},
@@ -438,7 +442,7 @@ class TestScheduleUpdate:
         result = self._invoke(runner, mock_client, "s1", "--name", "Homework", "-y")
 
         assert result.exit_code == 0
-        assert "has not been verified" in result.stderr
+        assert "has not been verified" not in result.output
 
     def test_schedule_not_found(self, runner: CliRunner) -> None:
         mock_client = _client(
