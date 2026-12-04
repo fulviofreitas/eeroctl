@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0](https://github.com/fulviofreitas/eeroctl/compare/v3.7.1...v3.8.0) (2026-12-04)
+
+### ✨ Features
+
+* **deps:** update eero-api to 8.5.3 ([#166](https://github.com/fulviofreitas/eeroctl/issues/166)) ([1bc3ecd](https://github.com/fulviofreitas/eeroctl/commit/1bc3ecd7c9fdc0cc2a4389f0e2058fcd7a598ebc))
+
 ## [3.7.1](https://github.com/fulviofreitas/eeroctl/compare/v3.7.0...v3.7.1) (2026-12-03)
 
 ### 🐛 Bug Fixes
