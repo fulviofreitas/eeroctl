@@ -128,11 +128,75 @@ class TestPowerSavingSchedulesCreate:
         mock_client.create_power_saving_schedule.assert_awaited_once_with(
             None,
             name="Night",
-            days=["monday", "tuesday"],
+            # The API refuses "monday" (live, 2026-12-03); the CLI capitalises.
+            days=["Monday", "Tuesday"],
             start_time="23:00",
             end_time="06:00",
             enabled=True,
         )
+
+    @pytest.mark.parametrize(
+        ("given", "sent"),
+        [
+            (["mon"], ["Monday"]),
+            (["SAT", "sunday", "Sat"], ["Saturday", "Sunday"]),  # deduplicated, order kept
+            (["Wednesday", "fri"], ["Wednesday", "Friday"]),
+        ],
+    )
+    def test_days_are_sent_as_capitalised_full_names(
+        self, runner: CliRunner, given: list, sent: list
+    ) -> None:
+        mock_client = _client(create_power_saving_schedule={"meta": {"code": 201}, "data": {}})
+        day_args = [arg for day in given for arg in ("--day", day)]
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli,
+                [
+                    "network",
+                    "power-saving",
+                    "schedules",
+                    "create",
+                    "--name",
+                    "Night",
+                    *day_args,
+                    "--start-time",
+                    "23:00",
+                    "--end-time",
+                    "06:00",
+                    "--force",
+                ],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert mock_client.create_power_saving_schedule.await_args.kwargs["days"] == sent
+
+    def test_unknown_day_is_a_usage_error_before_any_request(self, runner: CliRunner) -> None:
+        mock_client = _client()
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli,
+                [
+                    "network",
+                    "power-saving",
+                    "schedules",
+                    "create",
+                    "--name",
+                    "Night",
+                    "--day",
+                    "funday",
+                    "--start-time",
+                    "23:00",
+                    "--end-time",
+                    "06:00",
+                    "--force",
+                ],
+            )
+
+        assert result.exit_code == ExitCode.USAGE_ERROR
+        assert "unknown day" in result.output
+        mock_client.create_power_saving_schedule.assert_not_called()
 
     def test_non_interactive_without_force_fails(self, runner: CliRunner) -> None:
         mock_client = _client()
@@ -205,6 +269,32 @@ class TestPowerSavingSchedulesUpdate:
             end_time="07:00",
             enabled=None,
         )
+
+    def test_update_days_are_capitalised(self, runner: CliRunner) -> None:
+        mock_client = _client(update_power_saving_schedule={"meta": {"code": 200}, "data": {}})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli,
+                [
+                    "network",
+                    "power-saving",
+                    "schedules",
+                    "update",
+                    "sched1",
+                    "--day",
+                    "tue",
+                    "--day",
+                    "SATURDAY",
+                    "--force",
+                ],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert mock_client.update_power_saving_schedule.await_args.kwargs["days"] == [
+            "Tuesday",
+            "Saturday",
+        ]
 
 
 class TestPowerSavingSchedulesDelete:

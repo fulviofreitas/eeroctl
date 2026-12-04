@@ -28,6 +28,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from ..context import EeroCliContext, ensure_cli_context
+from ..days import DAY_ALIASES, canonical_days
 from ..exit_codes import ExitCode
 from ..options import apply_options, force_option, network_option, output_option
 from ..output import OutputFormat
@@ -70,15 +71,8 @@ def _find_profile(profiles: list, identifier: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-# Day names for schedules. Since eero-api 8.4.4 the API requires capitalised
-# names ("Monday"; lowercase is refused with 400) and `ALL_DAYS` -- the scope
-# `enable_bedtime` uses when `days` is omitted -- is capitalised. `--days`
-# accepts full names or three-letter abbreviations in any case and is turned
-# into these canonical names before any request.
-_DAY_ALIASES: Dict[str, str] = {}
-for _day in SCHEDULE_ALL_DAYS:
-    _DAY_ALIASES[_day.lower()] = _day
-    _DAY_ALIASES[_day[:3].lower()] = _day
+# Day names: see `eeroctl.days`. `ALL_DAYS` -- the scope `enable_bedtime` uses
+# when `days` is omitted -- is capitalised, like every name the CLI sends.
 
 #: The name `enable_bedtime` gives the schedule it creates.
 _BEDTIME_NAME = "Bedtime"
@@ -100,19 +94,7 @@ def _parse_days(value: Optional[str]) -> Optional[List[str]]:
     """
     if value is None:
         return None
-    days: List[str] = []
-    for token in value.split(","):
-        token = token.strip()
-        if not token:
-            continue
-        canonical = _DAY_ALIASES.get(token.lower())
-        if canonical is None:
-            raise click.BadParameter(
-                f"unknown day {token!r}; use names like Monday or mon (any case)",
-                param_hint="--days",
-            )
-        if canonical not in days:
-            days.append(canonical)
+    days = canonical_days(value.split(","), "--days")
     if not days:
         raise click.BadParameter("must name at least one day", param_hint="--days")
     return days
@@ -127,7 +109,7 @@ def _day_key(days: Any) -> Tuple[str, ...]:
     """Return a comparable form of a day list: case-, order- and duplicate-insensitive."""
     if not isinstance(days, (list, tuple)):
         return ()
-    canonical = {_DAY_ALIASES.get(day.strip().lower(), day) for day in days if isinstance(day, str)}
+    canonical = {DAY_ALIASES.get(day.strip().lower(), day) for day in days if isinstance(day, str)}
     order = {day: index for index, day in enumerate(SCHEDULE_ALL_DAYS)}
     return tuple(sorted(canonical, key=lambda day: (order.get(day, len(order)), day)))
 
@@ -1006,7 +988,7 @@ def schedule_group(ctx: click.Context) -> None:
     Commands:
       show   - Show schedule
       set    - Set bedtime schedule
-      update - Change one schedule entry (unverified write)
+      update - Change one schedule entry
       clear  - Clear all schedules
       delete - Delete one schedule entry
     """
@@ -1136,8 +1118,8 @@ def schedule_set(
                 sys.exit(ExitCode.NOT_FOUND)
 
             # Read before confirming: whether a "Bedtime" entry already
-            # exists decides between a create (live-verified) and an update
-            # (unverified), and the prompt must name the right one.
+            # exists decides between a create and an in-place update, and the
+            # prompt must name the right one.
             with cli_ctx.status("Reading current schedule..."):
                 schedules = await _read_schedules(client, cli_ctx, target["id"])
             existing = next((e for e in schedules if e.get("name") == _BEDTIME_NAME), None)
@@ -1250,10 +1232,9 @@ def schedule_update(
                             (see `eero profile schedule show`)
 
     \b
-    This write has not been verified against a live network. The SDK reads
-    the entry, merges your changes and sends the whole entry back, so an
-    edit someone else makes in between is overwritten. Check the result
-    with `eero profile schedule show`.
+    The SDK reads the entry, merges your changes and sends the whole entry
+    back, so an edit someone else makes in between is overwritten. Check the
+    result with `eero profile schedule show`.
 
     \b
     Examples:
@@ -2012,10 +1993,11 @@ def profile_dns_filters_set(
     Requirements and caveats:
       - Eero Plus. Changes apply only while the network's DNS-policy
         subsystem is enabled (premium_dns.dns_policies_enabled); with it
-        off, the API may accept the change and apply nothing.
-      - This write has not been verified against a live network, and
-        whether it restarts any eero has not been characterised. Check the
-        result with `eero profile dns filters show`.
+        off, the API accepts the change and applies nothing (seen live);
+        the command reads back and exits 6 when a flag did not change.
+      - Whether the write applies with the subsystem on has not been
+        verified, and whether it restarts any eero has not been
+        characterised. Check with `eero profile dns filters show`.
 
     \b
     Examples:
@@ -2092,7 +2074,7 @@ def profile_dns_filters_set(
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
 
             wanted: Dict[str, Optional[bool]] = dict(desired)
-            await write_if_changed(
+            written = await write_if_changed(
                 read,
                 wanted,
                 write,
@@ -2100,6 +2082,31 @@ def profile_dns_filters_set(
                 console=console,
                 read_command=f"eero profile dns filters show {profile_identifier}",
             )
+            if not written:
+                return
+
+            # A 2xx proves nothing here: with the DNS-policy subsystem off the
+            # API accepts the write and changes nothing (observed live on
+            # 2026-12-03). Read back and fail instead of reporting success.
+            with cli_ctx.status("Reading back content filters..."):
+                after = _unified_content_filters(
+                    await _read_profile_dns_policies(client, cli_ctx, target["id"])
+                )
+            not_applied = sorted(
+                flag for flag, state in desired.items() if (after or {}).get(flag) is not state
+            )
+            if not_applied:
+                reason = (
+                    " because the DNS-policy subsystem is off "
+                    "(premium_dns.dns_policies_enabled is false)"
+                    if subsystem_enabled is False
+                    else ""
+                )
+                console.print(
+                    "[bold red]The API accepted the change but did not apply it"
+                    f"{reason}:[/bold red] {', '.join(not_applied)}"
+                )
+                sys.exit(ExitCode.CONFLICT)
 
         await run_with_client(set_filters)
 

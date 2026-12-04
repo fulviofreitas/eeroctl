@@ -21,6 +21,7 @@ and environment-variable names all changed.
 | set `EERO_*` environment variables | [Environment variables](#environment-variables) — they never worked; the real names are `EEROCTL_*` |
 | run `network security … --force` unattended | [Behaviour changes](#behaviour-changes) — these writes reboot the mesh, and now say so |
 | script `network sqm`, `profile schedule` or `network list`, or want the new `profile dns filters` / `profile schedule update` | [Changes with the eero-api 8.5.2 update](#changes-with-the-eero-api-852-update) |
+| script `network power-saving schedules` or `profile dns filters set` | [Changes with the eero-api 8.5.3 update](#changes-with-the-eero-api-853-update) |
 | use `network sqm set` | [Removed commands](#removed-commands) |
 | use `network guest set --password` | [Renamed / rewired](#renamed--rewired) |
 | script `eero eero nightlight schedule --on-time/--off-time` | [Renamed / rewired](#renamed--rewired) — the flags are now `--on`/`--off` |
@@ -433,6 +434,26 @@ If you already deleted the backup, `eero auth login` is the only path.
 
 ---
 
+## Changes with the eero-api 8.5.3 update
+
+These follow a live verification on 2026-12-03 (a throwaway profile with no devices
+and a disabled power-saving schedule; no node rebooted).
+
+- **Verified, so no more unverified note:** `profile schedule update` (and
+  `schedule set` when it changes an existing Bedtime), `profile create`,
+  `profile delete`, and `network power-saving schedules create|update|delete`. Their
+  risk tiers and prompts are unchanged.
+- **`network power-saving schedules create|update --day`** now accepts full names or
+  three-letter abbreviations in any case and sends capitalised full names. The API
+  refuses `mon` and `monday` (`error.form.errors`, exit `2`), so the documented
+  `--day mon` example used to fail; it now works. An unknown day is a usage error
+  (exit `2`) before any request.
+- **`profile dns filters set` reads back after the write.** With
+  `premium_dns.dns_policies_enabled` off, the API accepts the change (2xx) and applies
+  nothing. The command now reports "The API accepted the change but did not apply it"
+  with the flags that did not change, and exits `6` instead of `0`. The write itself
+  stays unverified.
+
 ## Changes with the eero-api 8.5.2 update
 
 eeroctl now pins eero-api **8.5.2** (was 8.4.1).
@@ -455,8 +476,8 @@ eeroctl now pins eero-api **8.5.2** (was 8.4.1).
   a usage error (exit `2`). Comparison with the existing Bedtime is case-insensitive.
 - **Bedtime is changed in place.** If a "Bedtime" entry exists and differs,
   `profile schedule set` now changes it through `update_schedule` instead of creating
-  a duplicate; that path is unverified and non-atomic (read-merge-write), and the
-  prompt names `profile schedule update` and shows the unverified note. With no
+  a duplicate; that path is non-atomic (read-merge-write; verified with the 8.5.3
+  update), and the prompt names `profile schedule update`. With no
   Bedtime it is created through `enable_bedtime` (live-verified). A disabled Bedtime
   with matching times counts as a change: `set` turns it back on. A Bedtime entry
   with no schedule URL is refused (exit `1`) rather than duplicated. `set`, `clear`

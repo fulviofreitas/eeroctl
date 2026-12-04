@@ -892,12 +892,21 @@ class TestWriteSpecsRegistry:
             "profile schedule set",
             "profile schedule clear",
             "profile schedule delete",
+            # eero-api 8.5.3: live-verified 2026-12-03 (update_schedule's
+            # full five-field PUT, create/delete_profile, power-saving
+            # schedule create/update/delete).
+            "profile schedule update",
+            "profile create",
+            "profile delete",
+            "network power-saving schedules create",
+            "network power-saving schedules update",
+            "network power-saving schedules delete",
         }
 
-    def test_still_unverified_after_eero_api_8_5(self):
-        """update_schedule and set_profile_content_filters keep their warning upstream."""
-        for command in ("profile schedule update", "profile dns filters set"):
-            assert get_write_spec(command).status == WriteStatus.UNVERIFIED
+    def test_content_filters_stay_unverified(self):
+        """Live 2026-12-03: with the DNS-policy subsystem off the API returned 2xx
+        and changed nothing, so the write's effect is still unproven."""
+        assert get_write_spec("profile dns filters set").status == WriteStatus.UNVERIFIED
 
     def test_sqm_is_no_longer_a_mesh_reboot_write(self):
         """No node rebooted when set_sqm was live-verified (eero-api 8.4.3)."""

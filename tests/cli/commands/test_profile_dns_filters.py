@@ -62,6 +62,14 @@ def _client(**method_return_values) -> AsyncMock:
     return client
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _reads(client: AsyncMock, before: dict, after: dict) -> None:
+    """`get_profile_dns_policies` answers *before* on the read, *after* on the read-back."""
+    client.get_profile_dns_policies = AsyncMock(side_effect=[before, after])
+
+
 @pytest.fixture
 def runner() -> CliRunner:
     return CliRunner()
@@ -179,8 +187,12 @@ class TestFiltersSet:
         mock_client = _client(
             get_profiles=_PROFILES_RESPONSE,
             get_network=_network(True),
-            get_profile_dns_policies=_policies(safe_search_enabled=True),
             set_profile_content_filters={"meta": {"code": 200}, "data": {}},
+        )
+        _reads(
+            mock_client,
+            _policies(safe_search_enabled=True),
+            _policies(safe_search_enabled=True, block_gaming_content=True),
         )
 
         result = self._set(
@@ -199,6 +211,8 @@ class TestFiltersSet:
         mock_client.set_profile_content_filters.assert_awaited_once_with(
             "p1", {"block_gaming_content": True}, None
         )
+        # Read first, then read back after the write.
+        assert mock_client.get_profile_dns_policies.await_count == 2
 
     def test_skips_when_already_as_requested(self, runner: CliRunner) -> None:
         mock_client = _client(
@@ -217,9 +231,9 @@ class TestFiltersSet:
         mock_client = _client(
             get_profiles=_PROFILES_RESPONSE,
             get_network=_network(True),
-            get_profile_dns_policies=_policies(),
             set_profile_content_filters={"meta": {"code": 200}, "data": {}},
         )
+        _reads(mock_client, _policies(), _policies(block_social_content=True))
 
         result = self._set(runner, mock_client, "--enable", "block_social_content", "-y")
 
@@ -239,6 +253,61 @@ class TestFiltersSet:
         result = self._set(runner, mock_client, "--enable", "block_social_content", "-y")
 
         assert "dns_policies_enabled is false" in result.stderr
+
+    @pytest.mark.parametrize(
+        ("subsystem", "reason_shown"), [(False, True), (True, False), (None, False)]
+    )
+    def test_accepted_but_not_applied_fails(
+        self, runner: CliRunner, subsystem, reason_shown: bool
+    ) -> None:
+        """Observed live 2026-12-03: with the subsystem off the API returns 2xx
+        and changes nothing. The read-back turns that into exit 6, not success."""
+        mock_client = _client(
+            get_profiles=_PROFILES_RESPONSE,
+            get_network=_network(subsystem),
+            get_profile_dns_policies=_policies(),  # unchanged before and after
+            set_profile_content_filters={"meta": {"code": 200}, "data": {}},
+        )
+
+        result = self._set(
+            runner,
+            mock_client,
+            "--enable",
+            "block_social_content",
+            "--enable",
+            "safe_search_enabled",
+            "-y",
+        )
+
+        assert result.exit_code == ExitCode.CONFLICT
+        mock_client.set_profile_content_filters.assert_awaited_once()
+        assert mock_client.get_profile_dns_policies.await_count == 2
+        message = re.sub(r"\s+", " ", _ANSI.sub("", result.stderr))
+        assert "accepted the change but did not apply it" in message
+        assert "block_social_content, safe_search_enabled" in message
+        assert ("subsystem is off" in message) is reason_shown
+
+    def test_partially_applied_names_only_the_missing_flag(self, runner: CliRunner) -> None:
+        mock_client = _client(
+            get_profiles=_PROFILES_RESPONSE,
+            get_network=_network(True),
+            set_profile_content_filters={"meta": {"code": 200}, "data": {}},
+        )
+        _reads(mock_client, _policies(), _policies(block_social_content=True))
+
+        result = self._set(
+            runner,
+            mock_client,
+            "--enable",
+            "block_social_content",
+            "--enable",
+            "safe_search_enabled",
+            "-y",
+        )
+
+        assert result.exit_code == ExitCode.CONFLICT
+        message = re.sub(r"\s+", " ", _ANSI.sub("", result.stderr))
+        assert "did not apply it: safe_search_enabled" in message
 
     def test_unknown_flag_is_a_usage_error(self, runner: CliRunner) -> None:
         mock_client = _client(get_profiles=_PROFILES_RESPONSE)

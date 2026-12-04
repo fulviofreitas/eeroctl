@@ -92,11 +92,11 @@ Read-only (run all, no approval needed):
       captured; they stay unverified and are a §13 follow-up for a community capture)
 - [ ] `eero profile schedule show <id>` — list shape captured; days capitalised, each entry shows its id
 - [ ] `eero profile schedule set <id> --start 21:00 --end 07:00 --days Mon,TUE,wednesday` — accepted; names sent capitalised; an invalid day exits 2
-- [ ] `eero profile schedule set <id> …` with a differing Bedtime already present — prompt names `profile schedule update` and shows the unverified note; no duplicate entry is created
-- [ ] `eero profile schedule update <id> <schedule-id>` with no field — exit 2; with `--start 20:30` — Y/N prompt and unverified note (answer `n`)
+- [ ] `eero profile schedule set <id> …` with a differing Bedtime already present — prompt names `profile schedule update`; no duplicate entry is created
+- [ ] `eero profile schedule update <id> <schedule-id>` with no field — exit 2; with `--start 20:30` — Y/N prompt, no unverified note (answer `n`)
 - [ ] `eero profile schedule delete <id> <schedule-id>` — takes the id printed by `schedule show`; Y/N prompt without an unverified note (answer `n`)
 - [ ] `eero profile dns filters show <id>` — the ten flags, `is_content_filters_set` and `dns_policies_enabled`; exit 11 without Eero Plus
-- [ ] `eero profile dns filters set <id> --enable block_gaming_content --disable block_gaming_content` — exit 2; with a valid flag — Y/N prompt and unverified note (answer `n`)
+- [ ] `eero profile dns filters set <id> --enable block_gaming_content --disable block_gaming_content` — exit 2; with a valid flag — Y/N prompt and unverified note (answer `n`). If the write is sent while `dns_policies_enabled` is false, the read-back reports "accepted … did not apply it" and exits 6
 - [ ] `eero network list` — includes networks administered via Multi-Admin after the owned ones; login still picks the first (owned) network
 - [ ] Every phase-A command once, capturing the envelope:
       `account premium`; `network permissions | events | scan | channels | entitlements show|upsell|capabilities |
@@ -134,13 +134,17 @@ Explicitly **not** run live in this plan: any DNS write (incl. `profile dns filt
 set`), security toggles (incl. `mlo`, `passpoint`, `proxied-nodes`, `thread`), DHCP
 (`set`, `connection-mode`, `nat-randomization`, reservations), port forwards, `ddns`,
 `network password *`, `network reboot`, `network thread set`, `eero updates apply`,
-`eero pppoe/location/ports/port/led cycle`, nightlight writes, `profile schedule
-update` (also used by `schedule set` when a Bedtime already exists), `profile devices
+`eero pppoe/location/ports/port/led cycle`, nightlight writes, `profile devices
 set`, `profile dns allow/block`, `troubleshoot diagnostics run`, subnets, WAN,
-power-saving, members/invites writes, account writes. Each stays behind confirmation
+`network power-saving enable/disable`, members/invites writes, account writes. Each stays behind confirmation
 with the unverified note until the SDK verifies it. (`network sqm enable|disable` and
 `profile schedule set/clear/delete` left this list with eero-api 8.4.3/8.4.4, which
-live-verified them; they still confirm and read first, but no longer carry the note.) Their prompts can be exercised
+live-verified them; `profile schedule update`, `profile create/delete` and the
+power-saving schedule `create/update/delete` were live-verified on 2026-12-03 (on a
+throwaway profile and a disabled schedule, no node rebooted). They still confirm and
+read first, but no longer carry the note. `profile dns filters set` was sent live too,
+but with the DNS-policy subsystem off the API accepted it and changed nothing, so it
+stays unverified.) Their prompts can be exercised
 safely: run the command and answer `n` (or type anything but the phrase) — exit `8`,
 nothing written.
 
