@@ -14,7 +14,7 @@
 _A powerful command-line interface for Eero mesh network management._  
 _Intuitive commands, multiple output formats, and shell completion._
 
-[Get Started](#-quick-start) · [Documentation](#-documentation) · [Install](#-install) · [License](#-license)
+[Get Started](#-quick-start) · [Documentation](https://eeroctl-docs.pages.dev/) · [Install](#-install) · [License](#-license)
 
 </div>
 
@@ -28,7 +28,7 @@ _Intuitive commands, multiple output formats, and shell completion._
 - 🔧 **Script-friendly** — non-interactive mode, fixed exit codes, `EEROCTL_*` environment variables, `EEROCTL_SESSION_TOKEN` for CI
 - 🐚 **Shell completion** — bash, zsh, fish
 
-> **Upgrading from 2.x?** 3.0.0 changes exit codes, `auth status` output, environment-variable names and credential storage. See the [Migration guide](https://github.com/fulviofreitas/eeroctl/wiki/Migration).
+> **Upgrading from 2.x?** 3.0.0 changes exit codes, `auth status` output, environment-variable names and credential storage. See the [Migration guide](https://eeroctl-docs.pages.dev/project/migration/).
 
 ## 📦 Install
 
@@ -76,19 +76,20 @@ eero network speedtest run && sleep 60 && eero network speedtest show
 
 ## 📖 Documentation
 
-Full documentation lives in the **[Wiki](https://github.com/fulviofreitas/eeroctl/wiki)**:
+Full documentation lives at **[eeroctl-docs.pages.dev](https://eeroctl-docs.pages.dev/)**:
 
 | 📚 Guide | Description |
 |----------|-------------|
-| [CLI Reference](https://github.com/fulviofreitas/eeroctl/wiki/CLI-Reference) | Commands, flags & exit codes |
-| [Usage Examples](https://github.com/fulviofreitas/eeroctl/wiki/Usage-Examples) | Practical examples |
-| [Configuration](https://github.com/fulviofreitas/eeroctl/wiki/Configuration) | Auth storage & env vars |
-| [Troubleshooting](https://github.com/fulviofreitas/eeroctl/wiki/Troubleshooting) | Common issues |
-| [Migration](https://github.com/fulviofreitas/eeroctl/wiki/Migration) | Upgrading to 3.0.0 |
+| [🚀 Quick start](https://eeroctl-docs.pages.dev/getting-started/quick-start/) | Sign in and list your networks |
+| [⚙️ Configuration](https://eeroctl-docs.pages.dev/configure/authentication/) | Sign-in, credential storage & env vars |
+| [📖 Commands](https://eeroctl-docs.pages.dev/commands/overview/) | Every command, flag & exit code |
+| [🔧 Troubleshooting](https://eeroctl-docs.pages.dev/troubleshooting/) | Common issues |
+| [🔀 Migration](https://eeroctl-docs.pages.dev/project/migration/) | Upgrading to 3.0.0 |
+| [🤖 For AI agents](https://eeroctl-docs.pages.dev/llms.txt) | `llms.txt` index of the docs |
 
 ## 🔗 Dependencies
 
-Requires [eero-api](https://github.com/fulviofreitas/eero-api) **8.0.3** (pinned exactly) and Python 3.12+.
+Requires [eero-api](https://github.com/fulviofreitas/eero-api) **8.5.3** (pinned exactly) and Python 3.12+.
 
 ## 📄 License
 

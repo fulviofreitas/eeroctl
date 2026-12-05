@@ -1,0 +1,48 @@
+---
+title: Command-line interface for Eero networks
+description: eeroctl is an unofficial Python command-line interface for Eero mesh Wi-Fi networks. List networks, eeros, and devices, change settings behind confirmation prompts, and script it with JSON output and fixed exit codes.
+template: splash
+hero:
+  title: Manage your Eero network from the <span class="ea-grad">command line</span>
+  tagline: eeroctl is an unofficial CLI for Eero mesh Wi-Fi networks. List networks, eeros, and devices, change settings behind confirmation prompts, and script it with JSON output and fixed exit codes.
+  actions:
+    - text: Quick start
+      link: /getting-started/quick-start/
+      icon: right-arrow
+    - text: Introduction
+      link: /getting-started/introduction/
+      variant: secondary
+    - text: View on GitHub
+      link: https://github.com/fulviofreitas/eeroctl
+      icon: github
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import InstallStrip from '../../components/InstallStrip.astro';
+import FeatureGrid from '../../components/FeatureGrid.astro';
+
+## Install
+
+<InstallStrip />
+
+eeroctl requires Python 3.12 or later. For source installs and upgrade steps, see [Installation](/installation/).
+
+## What you get
+
+<FeatureGrid />
+
+## Explore the docs
+
+<CardGrid>
+	<LinkCard title="Quick start" href="/getting-started/quick-start/" description="Sign in with a one-time code, save the session, and list your networks." />
+	<LinkCard title="Authentication" href="/configure/authentication/" description="How sign-in works, where the session is stored, and how to use a session token." />
+	<LinkCard title="Network settings" href="/guides/network-settings/" description="Change DNS, SQM, and guest network settings, and learn which writes restart the mesh." />
+	<LinkCard title="Command reference" href="/commands/overview/" description="Every command with its synopsis, options, tags, and examples." />
+</CardGrid>
+
+<aside class="ea-disclaimer" aria-label="Disclaimer">
+	<p>
+		<strong>Unofficial project.</strong> eeroctl is not affiliated with or endorsed by Eero. It is built on <a href="https://eero-api-docs.pages.dev/">eero-api</a>, which calls an undocumented cloud API that can change without notice. Accounts that sign in with Amazon might not work directly; see <a href="/configure/authentication/">Authentication</a> for a workaround.
+	</p>
+</aside>

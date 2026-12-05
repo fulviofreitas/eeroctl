@@ -1,0 +1,20 @@
+---
+/*
+ * Wraps Starlight's MarkdownContent and marks command and reference pages so the theme
+ * can give them a wider measure, and command pages so headings such as
+ * `eero network dns show` render as identifiers.
+ */
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+
+const id = Astro.locals.starlightRoute.id;
+const isWide = id.startsWith('commands/') || id.startsWith('reference/');
+const isMethodPage = id.startsWith('commands/');
+---
+
+<div
+	class="ea-content"
+	data-ea-wide={isWide ? '' : undefined}
+	data-ea-methods={isMethodPage ? '' : undefined}
+>
+	<Default><slot /></Default>
+</div>

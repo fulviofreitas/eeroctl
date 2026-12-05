@@ -1,0 +1,125 @@
+---
+/*
+ * Even feature grid for the home page. Each feature has a short monospace
+ * "key" that names the concrete mechanism, so the card does not depend on
+ * an icon to carry meaning.
+ */
+interface Feature {
+	key: string;
+	title: string;
+	body: string; // trusted, authored HTML
+}
+
+const features: Feature[] = [
+	{
+		key: 'eero <noun> <verb>',
+		title: 'Noun-first commands',
+		body: 'Commands read as <code>eero network list</code> or <code>eero device show</code>. <code>eero</code> and <code>eeroctl</code> are the same program, and <code>--help</code> works at every level.',
+	},
+	{
+		key: '--output json',
+		title: 'Five output formats',
+		body: 'Print <code>table</code>, <code>list</code>, <code>json</code>, <code>yaml</code>, or <code>text</code> from any command. JSON and YAML share one envelope with <code>schema</code>, <code>data</code>, and <code>meta</code>.',
+	},
+	{
+		key: 'Y/N · REBOOT',
+		title: 'Safety rails',
+		body: 'Medium-risk changes ask for a Y/N confirmation. A change that restarts the mesh asks you to type <code>REBOOT</code> first. Pass <code>--force</code> to skip a prompt.',
+	},
+	{
+		key: '--non-interactive',
+		title: 'Script-friendly',
+		body: 'Fail instead of prompting with <code>--non-interactive</code>, branch on fixed exit codes, set options with <code>EEROCTL_*</code> environment variables, and supply a session through <code>EEROCTL_SESSION_TOKEN</code>.',
+	},
+	{
+		key: 'bash · zsh · fish',
+		title: 'Shell completion',
+		body: 'Complete commands and options in bash, zsh, and fish with one line in your shell profile. See <a href="/installation/#set-up-shell-completion">Installation</a> for the setup line.',
+	},
+	{
+		key: 'eero-api',
+		title: 'Built on eero-api',
+		body: 'eeroctl calls the Eero cloud API through <a href="https://eero-api-docs.pages.dev/">eero-api</a>, the async Python SDK, and stores your session in a config directory only your user can open.',
+	},
+];
+---
+
+<ul class="ea-features not-content">
+	{features.map(({ key, title, body }) => (
+		<li class="ea-feature">
+			<span class="ea-feature__key" aria-hidden="true">{key}</span>
+			<h3 class="ea-feature__title">{title}</h3>
+			<p class="ea-feature__body" set:html={body} />
+		</li>
+	))}
+</ul>
+
+<style>
+	.ea-features {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+		gap: 1rem;
+		margin: 1.25rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.ea-feature {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		margin: 0;
+		padding: 1.25rem 1.25rem 1.35rem;
+		border: 1px solid var(--ea-border-strong);
+		border-radius: 0.8rem;
+		background:
+			linear-gradient(180deg, color-mix(in srgb, var(--sl-color-accent) 4%, transparent), transparent 60%),
+			var(--ea-surface);
+		transition: border-color 0.15s ease;
+	}
+
+	.ea-feature:hover {
+		border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--ea-border-strong));
+	}
+
+	.ea-feature__key {
+		align-self: flex-start;
+		padding: 0.15rem 0.5rem;
+		border-radius: 0.35rem;
+		background: var(--sl-color-accent-low);
+		color: var(--sl-color-accent-high);
+		font-family: var(--__sl-font-mono);
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+
+	.ea-feature__title {
+		margin: 0.15rem 0 0;
+		font-family: var(--ea-font-display);
+		font-size: 1.125rem;
+		font-weight: 650;
+		letter-spacing: -0.015em;
+		color: var(--sl-color-white);
+	}
+
+	.ea-feature__body {
+		margin: 0;
+		font-size: 0.9375rem;
+		line-height: 1.6;
+		color: var(--sl-color-gray-2);
+	}
+
+	.ea-feature__body :global(code) {
+		font-family: var(--__sl-font-mono);
+		font-size: 0.82em;
+		padding: 0.05em 0.3em;
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg-inline-code);
+		color: var(--sl-color-gray-1);
+	}
+
+	.ea-feature__body :global(a) {
+		color: var(--ea-link);
+		text-underline-offset: 0.2em;
+	}
+</style>

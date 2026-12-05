@@ -1,0 +1,102 @@
+---
+/* Install commands for each supported tool, each with Expressive Code's copy button. */
+import { Code } from '@astrojs/starlight/components';
+
+const commands = [
+	{ tool: 'brew', code: 'brew install fulviofreitas/eeroctl/eeroctl' },
+	{ tool: 'pip', code: 'pip install eeroctl' },
+	{ tool: 'uv', code: 'uv tool install eeroctl' },
+	{ tool: 'pipx', code: 'pipx install eeroctl' },
+];
+---
+
+<div class="ea-install not-content" role="group" aria-label="Install commands">
+	{commands.map(({ tool, code }) => (
+		<div class="ea-install__item">
+			<span class="ea-install__tool">{tool}</span>
+			<Code code={code} lang="sh" frame="code" />
+		</div>
+	))}
+</div>
+
+<style>
+	.ea-install {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+		gap: 0.75rem;
+		margin-block: 1rem 0.5rem;
+	}
+
+	.ea-install__item {
+		display: flex;
+		align-items: stretch;
+		min-width: 0;
+		border: 1px solid var(--ea-border-strong);
+		border-radius: 0.7rem;
+		background: var(--ea-surface-2);
+		overflow: hidden;
+	}
+
+	.ea-install__tool {
+		display: flex;
+		align-items: center;
+		padding-inline: 0.85rem;
+		border-inline-end: 1px solid var(--ea-border);
+		font-family: var(--__sl-font-mono);
+		font-size: 0.6875rem;
+		font-weight: 650;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--sl-color-gray-3);
+		background: var(--ea-surface);
+	}
+
+	.ea-install__item :global(.expressive-code) {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+	}
+
+	.ea-install__item :global(.expressive-code .frame) {
+		box-shadow: none;
+	}
+
+	.ea-install__item :global(.expressive-code pre) {
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+	}
+
+	/* Narrow screens: put the tool name above the command so the longest
+	   command (Homebrew) has the full box width. */
+	@media (max-width: 30rem) {
+		.ea-install__item {
+			flex-direction: column;
+		}
+
+		.ea-install__tool {
+			padding-block: 0.4rem;
+			border-inline-end: 0;
+			border-block-end: 1px solid var(--ea-border);
+		}
+
+		.ea-install__item :global(.expressive-code pre > code) {
+			white-space: pre-wrap;
+			overflow-wrap: anywhere;
+		}
+
+		.ea-install__item :global(.expressive-code pre > code .ec-line .code) {
+			white-space: pre-wrap;
+		}
+	}
+
+	/* Reserve room for the copy button so a long command scrolls clear of it. */
+	.ea-install__item :global(.expressive-code pre > code) {
+		padding-inline-end: 3.5rem;
+	}
+
+	/* Keep the copy button visible: there is nothing else in the box. */
+	.ea-install__item :global(.expressive-code .copy button) {
+		opacity: 0.75;
+	}
+</style>

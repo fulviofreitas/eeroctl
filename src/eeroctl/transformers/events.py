@@ -17,8 +17,9 @@ from typing import Any, Dict, Optional
 
 from .base import extract_data
 
-# Candidate keys for the app-events pagination cursor. The SDK docs (wiki
-# Examples.md: "pass the cursor value from this page's data as timestamp=")
+# Candidate keys for the app-events pagination cursor. The SDK docs
+# (https://eero-api-docs.pages.dev/guides/recipes/: "pass the cursor value from
+# the current page as timestamp=")
 # confirm the cursor comes from `data`, but not its exact key; phase A tries
 # the most likely candidates and falls back to None (no "next page" shown)
 # until a live sample (§5.3) pins the real key down.
