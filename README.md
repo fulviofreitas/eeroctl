@@ -101,6 +101,6 @@ MIT — see [LICENSE](LICENSE)
 
 ## 📊 Repository Metrics
 
-![Repository Metrics](./metrics.repository.svg)
+![Repository Metrics](https://raw.githubusercontent.com/fulviofreitas/eeroctl/metrics/metrics.repository.svg)
 
 </div>
