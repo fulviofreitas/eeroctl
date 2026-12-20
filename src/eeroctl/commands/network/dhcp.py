@@ -28,7 +28,7 @@ from ...options import apply_options, common_options, force_option, network_opti
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data, extract_devices, normalize_device
 from ...transformers.network import extract_network, extract_network_dhcp_view
-from ...utils import progressive, run_with_client
+from ...utils import progressive, run_with_client, write_accepted
 
 
 def _parse_config_json(console: Any, raw: str) -> dict:
@@ -248,8 +248,7 @@ def reservation_create(
             with cli_ctx.status("Creating DHCP reservation..."):
                 result = await client.create_reservation(reservation_data, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 201) or result:
+            if write_accepted(result):
                 console.print("[bold green]DHCP reservation created.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -312,8 +311,7 @@ def reservation_update(
                     reservation_id, reservation_data, cli_ctx.network_id
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]DHCP reservation updated.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -377,8 +375,7 @@ def reservation_delete(
                     delete_forwards=delete_forwards,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]DHCP reservation deleted.[/bold green]")
             else:
                 console.print("[red]Failed to delete DHCP reservation[/red]")
@@ -466,8 +463,7 @@ def dhcp_set(
                     cli_ctx.network_id, mode=mode, custom=custom, custom_v2=custom_v2
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]DHCP settings applied.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -532,8 +528,7 @@ def connection_mode_set(
             with cli_ctx.status(f"Setting connection mode to '{mode}'..."):
                 result = await client.set_connection_mode(mode, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Connection mode set to '{mode}'.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -583,8 +578,7 @@ def _set_nat_randomization(cli_ctx, enable: bool, force: Optional[bool]) -> None
             with cli_ctx.status(f"{progressive(action)} NAT port randomization..."):
                 result = await client.set_nat_port_randomization(enable, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]NAT port randomization {action}d.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
