@@ -217,3 +217,59 @@ class TestReservationDelete:
 
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.delete_reservation.assert_not_called()
+
+
+class TestDhcpReservationsList:
+    @pytest.fixture
+    def runner(self) -> CliRunner:
+        return CliRunner()
+
+    def test_table_displays_description_field(self, runner: CliRunner) -> None:
+        mock_client = _client(
+            get_reservations={
+                "meta": {"code": 200},
+                "data": [
+                    {
+                        "url": "/2.2/networks/123/reservations/aabbccddeeff",
+                        "mac": "aa:bb:cc:dd:ee:ff",
+                        "ip": "192.168.4.36",
+                        "description": "HomeServer",
+                    }
+                ],
+            }
+        )
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(cli, ["network", "dhcp", "reservations"])
+
+        assert result.exit_code == 0
+        assert "Description" in result.output
+        assert "HomeServer" in result.output
+        assert "aa:bb:cc:dd:ee:ff" in result.output
+        assert "192.168.4.36" in result.output
+
+    def test_table_falls_back_to_hostname_and_handles_none(self, runner: CliRunner) -> None:
+        mock_client = _client(
+            get_reservations={
+                "meta": {"code": 200},
+                "data": [
+                    {
+                        "mac": "11:22:33:44:55:66",
+                        "ip": "192.168.4.50",
+                        "description": None,
+                        "hostname": "legacy-host",
+                    },
+                    {
+                        "mac": None,
+                        "ip": None,
+                        "description": None,
+                    },
+                ],
+            }
+        )
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(cli, ["network", "dhcp", "reservations"])
+
+        assert result.exit_code == 0
+        assert "legacy-host" in result.output
