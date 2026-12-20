@@ -434,16 +434,17 @@ def ensure_config() -> dict:
         try:
             with open(config_file, "r") as f:
                 config = json.load(f)
-            # Merge with defaults for any missing keys
-            updated = False
-            for key, default_value in DEFAULT_CONFIG.items():
-                if key not in config:
-                    config[key] = default_value
-                    updated = True
-            if updated:
-                with open(config_file, "w") as f:
-                    json.dump(config, f, indent=2)
-            return config
+            if isinstance(config, dict):
+                # Merge with defaults for any missing keys
+                updated = False
+                for key, default_value in DEFAULT_CONFIG.items():
+                    if key not in config:
+                        config[key] = default_value
+                        updated = True
+                if updated:
+                    with open(config_file, "w") as f:
+                        json.dump(config, f, indent=2)
+                return config
         except (json.JSONDecodeError, IOError):
             pass
 
@@ -468,6 +469,8 @@ def _load_config() -> dict:
     try:
         with open(config_file, "r") as f:
             config = json.load(f)
+        if not isinstance(config, dict):
+            return DEFAULT_CONFIG.copy()
         # Merge with defaults for any missing keys
         result = DEFAULT_CONFIG.copy()
         result.update(config)
