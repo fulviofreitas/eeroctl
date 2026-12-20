@@ -82,6 +82,17 @@ class TestDhcpSet:
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.set_dhcp.assert_not_called()
 
+    def test_non_2xx_envelope_fails(self, runner: CliRunner) -> None:
+        mock_client = _client(set_dhcp={"meta": {"code": 500}, "data": {}})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli, ["network", "dhcp", "set", "--mode", "automatic", "--force"]
+            )
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR
+        assert "Failed" in result.output
+
 
 class TestConnectionModeSet:
     @pytest.fixture

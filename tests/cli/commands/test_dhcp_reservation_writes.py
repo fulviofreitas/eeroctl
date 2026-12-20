@@ -95,6 +95,29 @@ class TestReservationCreate:
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.create_reservation.assert_not_called()
 
+    @pytest.mark.parametrize("bad_result", [{"meta": {"code": 500}, "data": {}}, {"meta": {}}])
+    def test_non_2xx_envelope_fails_instead_of_reporting_success(
+        self, runner: CliRunner, bad_result: dict
+    ) -> None:
+        mock_client = _client(create_reservation=bad_result)
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli,
+                [
+                    "network",
+                    "dhcp",
+                    "reservation",
+                    "create",
+                    "--config-json",
+                    '{"mac": "AA:BB:CC:DD:EE:FF", "ip": "10.0.0.5"}',
+                    "--force",
+                ],
+            )
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR
+        assert "Failed" in result.output
+
 
 class TestReservationUpdate:
     @pytest.fixture
@@ -167,6 +190,27 @@ class TestReservationUpdate:
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.update_reservation.assert_not_called()
 
+    def test_non_2xx_envelope_fails(self, runner: CliRunner) -> None:
+        mock_client = _client(update_reservation={"meta": {"code": 500}, "data": {}})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli,
+                [
+                    "network",
+                    "dhcp",
+                    "reservation",
+                    "update",
+                    "r1",
+                    "--config-json",
+                    '{"ip": "10.0.0.9"}',
+                    "--force",
+                ],
+            )
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR
+        assert "Failed" in result.output
+
 
 class TestReservationDelete:
     @pytest.fixture
@@ -217,3 +261,14 @@ class TestReservationDelete:
 
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.delete_reservation.assert_not_called()
+
+    def test_non_2xx_envelope_fails(self, runner: CliRunner) -> None:
+        mock_client = _client(delete_reservation={"meta": {"code": 400}, "data": {}})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli, ["network", "dhcp", "reservation", "delete", "r1", "--force"]
+            )
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR
+        assert "Failed" in result.output
