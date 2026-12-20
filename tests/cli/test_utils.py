@@ -1086,6 +1086,20 @@ class TestEnsureConfig:
         assert saved["custom_key"] == "value"
         assert saved["default_output"] == "table"
 
+    @pytest.mark.parametrize("raw_json", ["[]", "null", '"hello"', "42"])
+    def test_non_dict_json_falls_back_to_defaults(self, tmp_path, monkeypatch, raw_json):
+        """Non-object JSON in config.json falls back cleanly to defaults."""
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        config_file = get_config_file()
+        config_file.parent.mkdir(parents=True, exist_ok=True)
+        config_file.write_text(raw_json)
+
+        assert get_auth_method() == DEFAULT_CONFIG["auth_method"]
+        config = ensure_config()
+        assert config == DEFAULT_CONFIG
+        with open(config_file) as f:
+            assert json.load(f) == DEFAULT_CONFIG
+
 
 # ========================== Auth Method Tests ==========================
 
