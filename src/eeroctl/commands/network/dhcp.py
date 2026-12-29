@@ -123,13 +123,13 @@ def dhcp_reservations(ctx: click.Context) -> None:
                 table = Table(title="DHCP Reservations")
                 table.add_column("MAC", style="yellow")
                 table.add_column("IP", style="green")
-                table.add_column("Hostname", style="cyan")
+                table.add_column("Description", style="cyan")
 
                 for res in reservations:
                     table.add_row(
-                        res.get("mac", ""),
-                        res.get("ip", ""),
-                        res.get("hostname", ""),
+                        res.get("mac") or "",
+                        res.get("ip") or "",
+                        res.get("description") or res.get("hostname") or "",
                     )
 
                 console.print(table)
