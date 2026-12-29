@@ -657,19 +657,20 @@ async def run_with_client(func, cli_ctx: Optional[EeroCliContext] = None):
         raise SystemExit(handle_cli_error(e, err_console)) from e
 
 
-def _write_accepted(result: Any) -> bool:
+def write_accepted(result: Any) -> bool:
     """Classify a write's response as accepted or not.
 
     Per the migration plan (§3.2 item 4), a write is treated as *accepted*
-    -- not settled, the SDK never guarantees that -- when either:
+    -- not settled, the SDK never guarantees that -- when any of these holds:
 
-    - the response is ``None`` or not a ``{"meta": ..., "data": ...}``
-      envelope at all (some facade calls return the parsed body directly),
-      or
-    - it is an envelope whose ``meta.code`` is a 2xx status.
+    - the response is ``None`` or a truthy non-dict value (some facade calls
+      return ``None`` or a parsed body directly), or
+    - it is an empty dict: the SDK raises on every non-2xx status and returns
+      ``{}`` only for a 204 or an empty 2xx body, or
+    - it is a dict envelope whose ``meta.code`` is a 2xx integer status.
 
-    Anything else (an envelope with a missing or non-2xx ``meta.code``) is
-    not accepted.
+    Anything else (``False``, or a non-empty dict with a missing or non-2xx
+    ``meta.code``) is not accepted.
 
     Args:
         result: The raw return value of the write coroutine.
@@ -677,11 +678,18 @@ def _write_accepted(result: Any) -> bool:
     Returns:
         True if the write should be reported as accepted.
     """
-    if result is None or not isinstance(result, dict):
+    if result is None:
+        return True
+    if not isinstance(result, dict):
+        return bool(result)
+    if not result:
         return True
     meta = result.get("meta")
     code = meta.get("code") if isinstance(meta, dict) else None
-    return isinstance(code, int) and 200 <= code < 300
+    return isinstance(code, int) and not isinstance(code, bool) and 200 <= code < 300
+
+
+_write_accepted = write_accepted
 
 
 async def write_if_changed(

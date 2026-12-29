@@ -82,6 +82,17 @@ class TestDhcpSet:
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.set_dhcp.assert_not_called()
 
+    def test_non_2xx_envelope_fails(self, runner: CliRunner) -> None:
+        mock_client = _client(set_dhcp={"meta": {"code": 500}, "data": {}})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli, ["network", "dhcp", "set", "--mode", "automatic", "--force"]
+            )
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR
+        assert "Failed" in result.output
+
 
 class TestConnectionModeSet:
     @pytest.fixture
@@ -105,6 +116,19 @@ class TestConnectionModeSet:
 
         assert result.exit_code == 0
         mock_client.set_connection_mode.assert_awaited_once_with("BRIDGE", None)
+
+    def test_non_2xx_envelope_fails(self, runner: CliRunner) -> None:
+        mock_client = _client(set_connection_mode={"meta": {"code": 500}, "data": {}})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli,
+                ["network", "dhcp", "connection-mode", "set", "BRIDGE"],
+                input="REBOOT\n",
+            )
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR
+        assert "Failed" in result.output
 
 
 class TestNatRandomization:
@@ -135,3 +159,17 @@ class TestNatRandomization:
 
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.set_nat_port_randomization.assert_not_called()
+
+    @pytest.mark.parametrize("action", ["enable", "disable"])
+    def test_non_2xx_envelope_fails(self, runner: CliRunner, action: str) -> None:
+        mock_client = _client(set_nat_port_randomization={"meta": {"code": 500}, "data": {}})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli,
+                ["network", "dhcp", "nat-randomization", action],
+                input="REBOOT\n",
+            )
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR
+        assert "Failed" in result.output
