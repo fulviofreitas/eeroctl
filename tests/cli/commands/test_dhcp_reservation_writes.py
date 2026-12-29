@@ -273,6 +273,18 @@ class TestReservationDelete:
         assert result.exit_code == ExitCode.GENERIC_ERROR
         assert "Failed" in result.output
 
+    def test_empty_body_is_success(self, runner: CliRunner) -> None:
+        """The SDK returns ``{}`` for a 204 or an empty 2xx body."""
+        mock_client = _client(delete_reservation={})
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(
+                cli, ["network", "dhcp", "reservation", "delete", "r1", "--force"]
+            )
+
+        assert result.exit_code == 0
+        assert "DHCP reservation deleted." in result.output
+
 
 class TestDhcpReservationsList:
     @pytest.fixture

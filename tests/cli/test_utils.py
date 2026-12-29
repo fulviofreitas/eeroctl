@@ -1244,6 +1244,16 @@ class TestWriteIfChanged:
         assert result is True
 
     @pytest.mark.asyncio
+    async def test_empty_dict_result_is_accepted(self, mock_console):
+        """``{}`` is what the SDK returns for a 204 or an empty 2xx body."""
+        read = AsyncMock(return_value=False)
+        write = AsyncMock(return_value={})
+
+        result = await write_if_changed(read, True, write, console=mock_console)
+
+        assert result is True
+
+    @pytest.mark.asyncio
     async def test_non_2xx_response_exits_1_with_not_applied_message(self, mock_console):
         """A non-2xx meta.code exits 1 (GENERIC_ERROR) with a 'not applied' message."""
         read = AsyncMock(return_value=False)
