@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.2](https://github.com/fulviofreitas/eeroctl/compare/v3.8.1...v3.8.2) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* **config:** fall back to defaults when config.json is not a JSON object ([#185](https://github.com/fulviofreitas/eeroctl/issues/185)) ([683253b](https://github.com/fulviofreitas/eeroctl/commit/683253bf54f8117cf9a01b3325d6e2eb6263bf20))
+
 ## [3.8.1](https://github.com/fulviofreitas/eeroctl/compare/v3.8.0...v3.8.1) (2026-12-29)
 
 ### 🐛 Bug Fixes
