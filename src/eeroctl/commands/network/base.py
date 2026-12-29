@@ -28,7 +28,7 @@ from ...output import OutputFormat
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_id_from_url, extract_networks
 from ...transformers.network import extract_network, normalize_network
-from ...utils import run_with_client, set_preferred_network
+from ...utils import run_with_client, set_preferred_network, write_accepted
 
 
 @click.group(name="network")
@@ -309,11 +309,7 @@ def network_rename(
             with cli_ctx.status(f"Renaming network to '{name}'..."):
                 result = await client.set_network_name(name, cli_ctx.network_id)
 
-            # Check if successful (raw response has meta.code)
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            success = meta.get("code", 0) in (200, 201, 204)
-
-            if success:
+            if write_accepted(result):
                 console.print(f"[bold green]Network renamed to '{name}'[/bold green]")
                 console.print("[dim]Note: Network restart may be required[/dim]")
             else:
@@ -455,8 +451,7 @@ def password_set(
             with cli_ctx.status("Setting network password..."):
                 result = await client.set_network_password(password, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Network password set.[/bold green]")
             else:
                 console.print("[red]Failed to set network password[/red]")
@@ -501,8 +496,7 @@ def password_clear(ctx: click.Context, force: Optional[bool], network_id: Option
             with cli_ctx.status("Clearing network password..."):
                 result = await client.clear_network_password(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Network password cleared.[/bold green]")
             else:
                 console.print("[red]Failed to clear network password[/red]")
@@ -549,8 +543,7 @@ def network_reboot(ctx: click.Context, force: Optional[bool], network_id: Option
             with cli_ctx.status("Rebooting network..."):
                 result = await client.reboot_network(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 201) or result:
+            if write_accepted(result):
                 console.print("[bold green]Network reboot initiated.[/bold green]")
             else:
                 console.print("[red]Failed to reboot network[/red]")

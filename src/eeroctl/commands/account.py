@@ -32,7 +32,7 @@ from ..options import apply_options, force_option, output_option
 from ..safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ..transformers import extract_data
 from ..transformers.account import extract_premium_customer
-from ..utils import parse_bool_key_value_pairs, run_with_client, write_if_changed
+from ..utils import parse_bool_key_value_pairs, run_with_client, write_accepted, write_if_changed
 
 
 @click.group(name="account")
@@ -202,8 +202,7 @@ def account_email_set(ctx: click.Context, email: str, force: Optional[bool]) -> 
             with cli_ctx.status(f"Requesting email change to '{email}'..."):
                 result = await client.set_account_email(email)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Verification code sent to '{email}'.[/bold green]")
                 console.print("[dim]Run `eero account email verify <code>` to confirm.[/dim]")
             else:
@@ -247,8 +246,7 @@ def account_email_verify(ctx: click.Context, code: str, force: Optional[bool]) -
             with cli_ctx.status("Verifying email change..."):
                 result = await client.verify_account_email(code)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Email change verified.[/bold green]")
             else:
                 console.print("[red]Failed to verify email change[/red]")
@@ -312,8 +310,7 @@ def account_phone_set(ctx: click.Context, phone: str, force: Optional[bool]) -> 
             with cli_ctx.status(f"Requesting phone number change to '{phone}'..."):
                 result = await client.set_account_phone(phone)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Verification code sent to '{phone}'.[/bold green]")
                 console.print("[dim]Run `eero account phone verify <code>` to confirm.[/dim]")
             else:
@@ -357,8 +354,7 @@ def account_phone_verify(ctx: click.Context, code: str, force: Optional[bool]) -
             with cli_ctx.status("Verifying phone number change..."):
                 result = await client.verify_account_phone(code)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Phone number change verified.[/bold green]")
             else:
                 console.print("[red]Failed to verify phone number change[/red]")
@@ -502,8 +498,7 @@ def account_push_set(ctx: click.Context, set_pairs: Tuple[str, ...], force: Opti
             with cli_ctx.status("Updating push-notification settings..."):
                 result = await client.set_push_settings(settings)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Push-notification settings updated.[/bold green]")
             else:
                 console.print("[red]Failed to update push-notification settings[/red]")

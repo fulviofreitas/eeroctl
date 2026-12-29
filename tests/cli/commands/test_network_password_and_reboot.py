@@ -165,8 +165,8 @@ class TestNetworkReboot:
         assert result.exit_code == 0
         mock_client.reboot_network.assert_awaited_once_with("net1")
 
-    def test_empty_envelope_is_a_failure(self, runner: CliRunner) -> None:
-        mock_client = _client(reboot_network={})
+    def test_envelope_without_code_is_a_failure(self, runner: CliRunner) -> None:
+        mock_client = _client(reboot_network={"meta": {}})
 
         with patch("eeroctl.utils.EeroClient", return_value=mock_client):
             result = runner.invoke(cli, ["network", "reboot", "--force"])

@@ -35,7 +35,7 @@ from ...transformers.notifications import (
     extract_notification_settings,
     extract_unread,
 )
-from ...utils import parse_bool_key_value_pairs, run_with_client, write_if_changed
+from ...utils import parse_bool_key_value_pairs, run_with_client, write_accepted, write_if_changed
 
 
 @click.group(name="notifications")
@@ -248,8 +248,7 @@ def notifications_mark_read(
             with cli_ctx.status("Marking notifications as read..."):
                 result = await client.mark_notifications_read(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Notifications marked as read.[/bold green]")
             else:
                 console.print("[red]Failed to mark notifications as read[/red]")

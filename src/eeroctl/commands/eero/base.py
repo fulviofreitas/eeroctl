@@ -23,7 +23,7 @@ from ...options import apply_options, force_option, network_option, output_optio
 from ...output import OutputFormat
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data, extract_eeros, normalize_eero
-from ...utils import looks_like_sdk_reference, run_with_client
+from ...utils import looks_like_sdk_reference, run_with_client, write_accepted
 
 
 async def resolve_eero_identifier(
@@ -293,8 +293,7 @@ def eero_reboot(
             with cli_ctx.status(f"Rebooting {eero_name}..."):
                 result = await client.reboot_eero(resolved_id, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Reboot initiated for {eero_name}[/bold green]")
             else:
                 console.print(f"[red]Failed to reboot {eero_name}[/red]")
@@ -375,8 +374,7 @@ def location_set(
             with cli_ctx.status(f"Setting location to '{location_name}'..."):
                 result = await client.set_location(eero_id_str, location_name, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Location set to '{location_name}'[/bold green]")
             else:
                 console.print("[red]Failed to set location[/red]")
@@ -461,8 +459,7 @@ def ports_cycle(
             with cli_ctx.status(f"Power-cycling ports on {eero_name}..."):
                 result = await client.node_action(eero_id_str, action, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Ports power-cycled on {eero_name}[/bold green]")
             else:
                 console.print("[red]Failed to power-cycle ports[/red]")
@@ -540,8 +537,7 @@ def port_action_cmd(
                     eero_id_str, interface_number, action, cli_ctx.network_id
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(
                     f"[bold green]'{action}' applied to port {interface_number}[/bold green]"
                 )

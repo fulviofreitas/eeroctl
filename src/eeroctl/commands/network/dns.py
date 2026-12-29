@@ -41,7 +41,7 @@ from ...exit_codes import ExitCode
 from ...options import apply_options, force_option, network_option, output_option
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data, safe_get
-from ...utils import err_console, progressive, run_with_client
+from ...utils import err_console, progressive, run_with_client, write_accepted
 
 DNS_PROVIDERS_SCHEMA = "eero.network.dns.providers/v1"
 """Schema identifier for ``dns providers`` structured output."""
@@ -209,34 +209,6 @@ def _current_state(view: Dict[str, Any]) -> Dict[str, Any]:
         "ipv4": _normalise(safe_get(dns, "custom", "ips", default=[]) or []),
         "ipv6": _normalise(name_servers.get("custom") or []),
     }
-
-
-def _write_succeeded(result: Any) -> bool:
-    """Check an API write response for success.
-
-    Validates ``meta.code`` rather than truthiness. eero-api 6.x fabricated a
-    ``{"meta": {"code": 400}}`` response for an invalid mode without contacting
-    the API; that dict is truthy, so ``if result:`` reported success for a write
-    the SDK had already rejected.
-
-    A missing or unrecognised ``meta.code`` is treated as failure. Assuming
-    success from an unfamiliar shape is the failure mode this replaces.
-
-    Args:
-        result: Raw ``{"meta": ..., "data": ...}`` response from a write call.
-
-    Returns:
-        True when ``meta.code`` is a 2xx status.
-    """
-    if not isinstance(result, dict):
-        return False
-
-    meta = result.get("meta")
-    if not isinstance(meta, dict):
-        return False
-
-    code = meta.get("code")
-    return isinstance(code, int) and 200 <= code < 300
 
 
 def _confirm_dns_write(
@@ -512,7 +484,7 @@ def dns_mode_set(
             with cli_ctx.status(f"Setting DNS mode {describe}..."):
                 result = await write()
 
-            if _write_succeeded(result):
+            if write_accepted(result):
                 console_out.print(f"[bold green]DNS mode set {describe}[/bold green]")
             else:
                 console_out.print("[red]Failed to set DNS mode[/red]")
@@ -778,7 +750,7 @@ def dns_clear(
             with cli_ctx.status("Clearing custom DNS..."):
                 result = await client.clear_custom_dns(family, cli_ctx.network_id)
 
-            if _write_succeeded(result):
+            if write_accepted(result):
                 console_out.print(
                     f"[bold green]DNS switched to automatic{scope}; "
                     "stored servers retained[/bold green]"
@@ -830,7 +802,7 @@ def _set_dns_caching(cli_ctx: EeroCliContext, enable: bool, force: bool) -> None
             with cli_ctx.status(f"{progressive(action)} DNS caching..."):
                 result = await client.set_dns_caching(enable, cli_ctx.network_id)
 
-            if _write_succeeded(result):
+            if write_accepted(result):
                 console.print(f"[bold green]DNS caching {action}d[/bold green]")
             else:
                 console.print(f"[red]Failed to {action} DNS caching[/red]")
@@ -953,8 +925,7 @@ def dns_policy_allow(
                     keep_profiles=list(keep_profiles) or None,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console_.print(f"[bold green]'{domain}' allowed[/bold green]")
                 console_.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -1022,8 +993,7 @@ def dns_policy_block(
                     keep_profiles=list(keep_profiles) or None,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console_.print(f"[bold green]'{domain}' blocked[/bold green]")
                 console_.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -1077,8 +1047,7 @@ def dns_policy_allow_cnames(
             with cli_ctx.status("Allowing CNAME domains..."):
                 result = await client.allow_cnames(list(domains), cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console_.print("[bold green]CNAME domains allowed[/bold green]")
                 console_.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:

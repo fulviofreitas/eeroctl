@@ -42,7 +42,7 @@ from ...formatting.members import print_invites, print_members
 from ...options import apply_options, common_options, force_option, network_option
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers.members import extract_invites, extract_members
-from ...utils import run_with_client
+from ...utils import run_with_client, write_accepted
 
 INVITE_ROLES = ("owner", "admin")
 """Roles accepted by `create_invite` (`role: str`, undocumented choice set --
@@ -199,8 +199,7 @@ def invite_create(
             with cli_ctx.status(f"Creating '{role}' invite..."):
                 result = await client.create_invite(role=role, network_id=cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 201) or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Invite created for role '{role}'.[/bold green]")
                 console.print("[dim]Verify with `eero network members invites`.[/dim]")
             else:
@@ -241,8 +240,7 @@ def invite_update(
                     invite_id, invite_nickname=nickname, network_id=cli_ctx.network_id
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Invite '{invite_id}' updated.[/bold green]")
                 console.print("[dim]Verify with `eero network members invites`.[/dim]")
             else:
@@ -276,8 +274,7 @@ def invite_delete(
             with cli_ctx.status(f"Deleting invite '{invite_id}'..."):
                 result = await client.delete_invite(invite_id, network_id=cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Invite '{invite_id}' deleted.[/bold green]")
             else:
                 console.print(f"[red]Failed to delete invite '{invite_id}'[/red]")
@@ -326,8 +323,7 @@ def invite_respond(
                     accept=accept, invite_id=invite_id, network_id=cli_ctx.network_id
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 verb = "accepted" if accept else "declined"
                 console.print(f"[bold green]Invite '{invite_id}' {verb}.[/bold green]")
             else:
@@ -364,8 +360,7 @@ def members_promote(
             with cli_ctx.status(f"Promoting '{member}' to admin..."):
                 result = await client.promote_member(member, network_id=cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]'{member}' promoted to admin.[/bold green]")
                 console.print("[dim]Verify with `eero network members list`.[/dim]")
             else:
@@ -399,8 +394,7 @@ def members_remove_admin(
             with cli_ctx.status(f"Removing admin role from '{user}'..."):
                 result = await client.remove_admin(user, network_id=cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Admin role removed from '{user}'.[/bold green]")
                 console.print("[dim]Verify with `eero network members list`.[/dim]")
             else:
@@ -447,8 +441,7 @@ def members_cancel_pending_admin(
             with cli_ctx.status("Cancelling pending admin request..."):
                 result = await client.cancel_pending_admin(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Pending admin request cancelled.[/bold green]")
             else:
                 console.print("[red]Failed to cancel pending admin request[/red]")

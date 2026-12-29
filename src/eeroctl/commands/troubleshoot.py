@@ -29,7 +29,7 @@ from ..transformers import (
     normalize_eero,
     normalize_network,
 )
-from ..utils import with_client
+from ..utils import with_client, write_accepted
 
 DoctorCheck = tuple[str, str, str]
 
@@ -448,8 +448,7 @@ async def diagnostics_run(
     with cli_ctx.status("Running diagnostics..."):
         result = await client.run_diagnostics(cli_ctx.network_id, device=device, symptom=symptom)
 
-    meta = result.get("meta", {}) if isinstance(result, dict) else {}
-    if meta.get("code") == 200 or result:
+    if write_accepted(result):
         console.print("[bold green]Diagnostics run started.[/bold green]")
     else:
         console.print("[red]Failed to run diagnostics[/red]")

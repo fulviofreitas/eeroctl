@@ -511,7 +511,7 @@ class TestDNSWriteSafetyRails:
 
     def test_response_without_meta_is_not_reported_as_success(self, runner):
         """An unrecognised shape is a failure, not an assumed success."""
-        client = _make_mock_client(set_dns_caching={})
+        client = _make_mock_client(set_dns_caching={"data": {}})
 
         result = self._invoke(runner, client, ["network", "dns", "caching", "enable", "--force"])
 

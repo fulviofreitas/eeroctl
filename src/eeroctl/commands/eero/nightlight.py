@@ -23,7 +23,7 @@ from ...context import EeroCliContext, get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data
-from ...utils import run_with_client
+from ...utils import run_with_client, write_accepted
 from .base import resolve_eero_identifier
 
 
@@ -171,8 +171,7 @@ def _set_nightlight(cli_ctx: EeroCliContext, eero_identifier: str, enabled: bool
                     )
                     sys.exit(ExitCode.FEATURE_UNAVAILABLE)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Nightlight turned {action}[/bold green]")
             else:
                 console.print(f"[red]Failed to turn nightlight {action}[/red]")
@@ -230,8 +229,7 @@ def nightlight_brightness(ctx: click.Context, eero_identifier: str, value: int) 
                     )
                     sys.exit(ExitCode.FEATURE_UNAVAILABLE)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Nightlight brightness set to {value}%[/bold green]")
             else:
                 console.print("[red]Failed to set nightlight brightness[/red]")
@@ -347,8 +345,7 @@ def nightlight_schedule(
                     )
                     sys.exit(ExitCode.FEATURE_UNAVAILABLE)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Nightlight schedule updated.[/bold green]")
             else:
                 console.print("[red]Failed to set schedule[/red]")
@@ -413,8 +410,7 @@ def nightlight_override(ctx: click.Context, eero_identifier: str, brightness: in
                     )
                     sys.exit(ExitCode.FEATURE_UNAVAILABLE)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(
                     f"[bold green]Nightlight override applied ({brightness}%)[/bold green]"
                 )

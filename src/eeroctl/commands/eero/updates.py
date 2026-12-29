@@ -20,7 +20,7 @@ from ...exit_codes import ExitCode
 from ...options import apply_options, force_option, network_option
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data
-from ...utils import run_with_client, write_if_changed
+from ...utils import run_with_client, write_accepted, write_if_changed
 
 
 @click.group(name="updates")
@@ -138,8 +138,7 @@ def updates_apply(ctx: click.Context, force: Optional[bool], network_id: Optiona
             with cli_ctx.status("Applying update..."):
                 result = await client.apply_update(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Update applied.[/bold green]")
             else:
                 console.print("[red]Failed to apply update[/red]")
