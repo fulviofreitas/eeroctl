@@ -21,7 +21,7 @@ from ...context import EeroCliContext, get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data, normalize_network
-from ...utils import progressive, run_with_client, write_if_changed
+from ...utils import progressive, run_with_client, write_accepted, write_if_changed
 
 
 @click.group(name="guest")
@@ -154,8 +154,7 @@ async def _write_guest_password(
     the exact same write (migration plan §4 phase B row 26).
     """
     result = await client.set_guest_password(password, network_id)
-    meta = result.get("meta", {}) if isinstance(result, dict) else {}
-    return meta.get("code") == 200 or bool(result)
+    return write_accepted(result)
 
 
 def _set_guest_network(
@@ -228,8 +227,7 @@ def _set_guest_network(
                     network_id=cli_ctx.network_id,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            network_ok = meta.get("code") == 200 or bool(result)
+            network_ok = write_accepted(result)
 
             password_ok = True
             if password is not None:
@@ -379,8 +377,7 @@ def guest_password_clear(ctx: click.Context, force: bool) -> None:
             with cli_ctx.status("Clearing guest network password..."):
                 result = await client.clear_guest_password(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            ok = meta.get("code") == 200 or bool(result)
+            ok = write_accepted(result)
 
             if not ok:
                 console.print("[red]Failed to clear guest network password[/red]")

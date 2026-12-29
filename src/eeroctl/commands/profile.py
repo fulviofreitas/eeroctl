@@ -46,7 +46,13 @@ from ..transformers import (
     extract_profiles,
     normalize_profile,
 )
-from ..utils import looks_like_sdk_reference, progressive, run_with_client, write_if_changed
+from ..utils import (
+    looks_like_sdk_reference,
+    progressive,
+    run_with_client,
+    write_accepted,
+    write_if_changed,
+)
 from .device import _find_device
 
 _LOGGER = logging.getLogger(__name__)
@@ -474,9 +480,9 @@ def profile_create(
             with cli_ctx.status("Creating profile..."):
                 result = await client.create_profile(name, network_id=cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200:
-                profile = normalize_profile(extract_data(result))
+            if write_accepted(result):
+                # An empty 2xx body carries no profile; report the name we sent.
+                profile = normalize_profile(extract_data(result)) or {"name": name}
 
                 if cli_ctx.is_structured_output():
                     cli_ctx.render_structured(profile, "eero.profile.create/v1")
@@ -487,9 +493,11 @@ def profile_create(
                     for key, value in list_data.items():
                         print(f"{key}: {value if value is not None else '-'}")
                 else:
+                    profile_id = profile.get("id")
+                    suffix = f" ({profile_id})" if profile_id else ""
                     console.print(
                         f"[bold green]Profile created:[/bold green] "
-                        f"{profile.get('name') or name} ({profile.get('id') or ''})"
+                        f"{profile.get('name') or name}{suffix}"
                     )
             else:
                 console.print("[red]Failed to create profile[/red]")
@@ -556,8 +564,7 @@ def profile_rename(
             with cli_ctx.status("Renaming profile..."):
                 result = await client.rename_profile(target["id"], new_name, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Profile renamed to '{new_name}'[/bold green]")
             else:
                 console.print("[red]Failed to rename profile[/red]")
@@ -621,8 +628,7 @@ def profile_delete(
             with cli_ctx.status("Deleting profile..."):
                 result = await client.delete_profile(target["id"], cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Profile deleted[/bold green]")
             else:
                 console.print("[red]Failed to delete profile[/red]")
@@ -876,8 +882,7 @@ async def _update_blocked_apps(
 
     result = await _write_blocked_apps(client, cli_ctx, target["id"], sorted(new_blocked), action)
 
-    meta = result.get("meta", {}) if isinstance(result, dict) else {}
-    if meta.get("code") == 200 or result:
+    if write_accepted(result):
         for app in apps:
             console.print(f"[green]✓[/green] {app} {action}ed")
     else:
@@ -1374,14 +1379,10 @@ def schedule_clear(
                 results = await client.clear_profile_schedule(target["id"], cli_ctx.network_id)
 
             # `clear_profile_schedule` returns a list of raw responses, one per
-            # deleted pause (eero-api 8.0.1); success = every element's
-            # `meta.code` is 2xx (an empty list means there was nothing to clear).
+            # deleted pause (eero-api 8.0.1); success = every element is
+            # accepted (an empty list means there was nothing to clear).
             results_list = results if isinstance(results, list) else []
-            all_succeeded = all(
-                200 <= r.get("meta", {}).get("code", 0) < 300
-                for r in results_list
-                if isinstance(r, dict)
-            )
+            all_succeeded = all(write_accepted(r) for r in results_list)
             if all_succeeded:
                 console.print(
                     f"[bold green]Schedule cleared ({len(results_list)} entry(ies))[/bold green]"
@@ -1474,8 +1475,7 @@ def schedule_delete(
             with cli_ctx.status("Deleting schedule..."):
                 result = await client.delete_schedule(match_url)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Schedule deleted[/bold green]")
             else:
                 console.print("[red]Failed to delete schedule[/red]")
@@ -1680,8 +1680,7 @@ def profile_dns_allow(
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]'{domain}' allowed[/bold green]")
             else:
                 console.print(f"[red]Failed to allow '{domain}'[/red]")
@@ -1766,8 +1765,7 @@ def profile_dns_block(
                         sys.exit(ExitCode.PREMIUM_REQUIRED)
                     raise
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]'{domain}' blocked[/bold green]")
             else:
                 console.print(f"[red]Failed to block '{domain}'[/red]")

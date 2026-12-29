@@ -43,7 +43,7 @@ from ...formatting.subnets import print_subnet_content_filters, print_subnets_co
 from ...options import apply_options, common_options, force_option, network_option
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers.subnets import extract_subnet_content_filters, extract_subnets_config
-from ...utils import run_with_client
+from ...utils import run_with_client, write_accepted
 
 
 def _parse_config_json(console, raw: str) -> dict:
@@ -136,8 +136,7 @@ def subnets_set(
             with cli_ctx.status("Setting subnet configuration..."):
                 result = await client.set_subnets_config(config, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Subnet configuration set.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -191,8 +190,7 @@ def subnets_delete(
             with cli_ctx.status(f"Deleting subnet '{subnet_type}'..."):
                 result = await client.delete_subnet(subnet_type, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Subnet deleted.[/bold green]")
             else:
                 console.print("[red]Failed to delete subnet[/red]")
@@ -297,8 +295,7 @@ def subnet_filters_set(
             with cli_ctx.status(f"Setting content filters for subnet {subnet_id}..."):
                 result = await client.set_subnet_content_filters(filters, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Subnet content filters set.[/bold green]")
                 console.print(
                     f"[dim]Verify with `eero network subnets filters show {subnet_id}`.[/dim]"

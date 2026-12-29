@@ -36,7 +36,7 @@ from ...formatting.wan import print_multistaticip, print_multistaticip_not_confi
 from ...options import apply_options, common_options, force_option, network_option
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers.wan import extract_multistaticip
-from ...utils import run_with_client
+from ...utils import run_with_client, write_accepted
 
 
 def _parse_config_json(console, raw: str) -> dict:
@@ -161,8 +161,7 @@ def multistaticip_set(
             with cli_ctx.status("Setting multi-static-IP configuration..."):
                 result = await client.set_multistaticip(config, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Multi-static-IP configuration set.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -230,8 +229,7 @@ def secondary_wan_set(
             with cli_ctx.status("Setting secondary WAN configuration..."):
                 result = await client.set_secondary_wan_config(config, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Secondary WAN configuration set.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:

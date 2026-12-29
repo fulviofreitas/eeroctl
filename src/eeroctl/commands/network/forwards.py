@@ -23,7 +23,7 @@ from ...exit_codes import ExitCode
 from ...options import apply_options, force_option, network_option
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_list
-from ...utils import run_with_client
+from ...utils import run_with_client, write_accepted
 
 
 def _parse_config_json(console: Any, raw: str) -> dict:
@@ -206,8 +206,7 @@ def forwards_create(
             with cli_ctx.status("Creating port forward..."):
                 result = await client.create_forward(forward_data, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 201) or result:
+            if write_accepted(result):
                 console.print("[bold green]Port forward created.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -268,8 +267,7 @@ def forwards_update(
             with cli_ctx.status("Updating port forward..."):
                 result = await client.update_forward(forward_id, forward_data, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Port forward updated.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -320,8 +318,7 @@ def forwards_delete(
             with cli_ctx.status("Deleting port forward..."):
                 result = await client.delete_forward(forward_id, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Port forward deleted.[/bold green]")
             else:
                 console.print("[red]Failed to delete port forward[/red]")

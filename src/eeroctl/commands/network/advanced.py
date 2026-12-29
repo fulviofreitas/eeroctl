@@ -18,7 +18,7 @@ from rich.panel import Panel
 from ...context import get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
-from ...utils import run_with_client
+from ...utils import run_with_client, write_accepted
 
 # ==================== Routing Subcommand ====================
 
@@ -163,14 +163,12 @@ def thread_set(
                         enable_credential_syncing=credential_syncing,
                         network_id=cli_ctx.network_id,
                     )
-                meta = result.get("meta", {}) if isinstance(result, dict) else {}
-                ok = ok and (meta.get("code") == 200 or bool(result))
+                ok = ok and write_accepted(result)
 
             if regenerate:
                 with cli_ctx.status("Regenerating Thread credentials..."):
                     result = await client.regenerate_thread_credentials(cli_ctx.network_id)
-                meta = result.get("meta", {}) if isinstance(result, dict) else {}
-                ok = ok and (meta.get("code") == 200 or bool(result))
+                ok = ok and write_accepted(result)
 
             if ok:
                 console.print("[bold green]Thread settings updated.[/bold green]")

@@ -216,9 +216,9 @@ class TestGuestPasswordSet:
         assert result.exit_code == 0
         mock_client.set_guest_password.assert_awaited_once()
 
-    def test_falsy_response_exits_nonzero(self, runner: CliRunner) -> None:
-        """An empty/falsy response (no meta.code, no truthy body) is a failure."""
-        mock_client = _mock_client(set_guest_password=None)
+    def test_response_without_code_exits_nonzero(self, runner: CliRunner) -> None:
+        """An envelope with no meta.code is a failure."""
+        mock_client = _mock_client(set_guest_password={"meta": {}})
 
         with patch(
             "eeroctl.commands.network.guest.run_with_client",
@@ -351,9 +351,9 @@ class TestGuestPasswordClear:
         assert '"ok": true' in result.output
         assert "eero.network.guest.password.clear/v1" in result.output
 
-    def test_falsy_response_exits_nonzero(self, runner: CliRunner) -> None:
-        """An empty/falsy response (no meta.code, no truthy body) is a failure."""
-        mock_client = _mock_client(clear_guest_password=None)
+    def test_response_without_code_exits_nonzero(self, runner: CliRunner) -> None:
+        """An envelope with no meta.code is a failure."""
+        mock_client = _mock_client(clear_guest_password={"meta": {}})
 
         with patch(
             "eeroctl.commands.network.guest.run_with_client",
@@ -363,13 +363,11 @@ class TestGuestPasswordClear:
 
         assert result.exit_code != 0
 
-    def test_falsy_response_error_leaves_stdout_empty_or_valid_json(
-        self, runner: CliRunner
-    ) -> None:
+    def test_failed_response_leaves_stdout_empty_or_valid_json(self, runner: CliRunner) -> None:
         """`clear` also binds its ancillary console to err_console: the
         'Failed to clear...' message must land on stderr, not stdout, even
         under --output json (equivalent conversion to `password set`'s)."""
-        mock_client = _mock_client(clear_guest_password=None)
+        mock_client = _mock_client(clear_guest_password={"meta": {}})
 
         with patch(
             "eeroctl.commands.network.guest.run_with_client",

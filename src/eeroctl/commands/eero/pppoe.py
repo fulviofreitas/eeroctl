@@ -14,7 +14,7 @@ from eero import EeroClient
 from ...context import get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
-from ...utils import run_with_client
+from ...utils import run_with_client, write_accepted
 from .base import resolve_eero_identifier
 
 
@@ -108,8 +108,7 @@ def pppoe_set(
                 # `set_pppoe` has no `network_id` parameter (client.py:2726).
                 result = await client.set_pppoe(eero_id_str, username=username, password=password)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]PPPoE configured.[/bold green]")
             else:
                 console.print("[red]Failed to configure PPPoE[/red]")

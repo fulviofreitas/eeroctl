@@ -41,7 +41,7 @@ from ...transformers.backup_access_points import (
     extract_backup_access_points,
     extract_backup_ssid_discovery,
 )
-from ...utils import progressive, run_with_client, write_if_changed
+from ...utils import progressive, run_with_client, write_accepted, write_if_changed
 
 # `--password` with no value: prompt for the secret instead of reading argv.
 PROMPT_SENTINEL = "PROMPT"
@@ -337,8 +337,7 @@ def backup_access_points_discover(
             with cli_ctx.status("Starting backup SSID discovery..."):
                 result = await client.start_backup_ssid_discovery(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 201, 202) or result:
+            if write_accepted(result):
                 console.print("[bold green]Backup SSID discovery started.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -383,8 +382,7 @@ def backup_access_points_check(
             with cli_ctx.status("Running backup connectivity check..."):
                 result = await client.backup_connectivity_check(cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 202) or result:
+            if write_accepted(result):
                 console.print("[bold green]Backup connectivity check started.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -455,8 +453,7 @@ def backup_access_points_add(
                     cli_ctx.network_id, ssid=ssid, password=password, uuid=uuid_
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 201) or result:
+            if write_accepted(result):
                 console.print("[bold green]Backup access point added.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -565,8 +562,7 @@ def backup_access_points_update(
                     last_updated_at=None,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Backup access point updated.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -620,8 +616,7 @@ def backup_access_points_delete(
                     backup_network_id, cli_ctx.network_id
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Backup access point deleted.[/bold green]")
             else:
                 console.print("[red]Failed to delete backup access point[/red]")
@@ -673,8 +668,7 @@ def backup_access_points_rearrange(
                     list(order), cli_ctx.network_id
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Backup access points reordered.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:

@@ -20,7 +20,7 @@ from ...context import EeroCliContext, get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data
-from ...utils import run_with_client, write_if_changed
+from ...utils import run_with_client, write_accepted, write_if_changed
 from .base import resolve_eero_identifier
 
 
@@ -289,8 +289,7 @@ def led_cycle(
                     time_per_color=time_per_color,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]LED cycle started.[/bold green]")
             else:
                 console.print("[red]Failed to start LED cycle[/red]")

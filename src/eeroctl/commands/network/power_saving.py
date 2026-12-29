@@ -36,7 +36,7 @@ from ...options import apply_options, common_options, force_option, network_opti
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...transformers import extract_data
 from ...transformers.power_saving import extract_power_saving_schedules
-from ...utils import progressive, run_with_client, write_if_changed
+from ...utils import progressive, run_with_client, write_accepted, write_if_changed
 
 
 @click.group(name="power-saving")
@@ -258,8 +258,7 @@ def power_saving_schedules_create(
                     enabled=enabled,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") in (200, 201) or result:
+            if write_accepted(result):
                 console.print("[bold green]Power-saving schedule created.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -346,8 +345,7 @@ def power_saving_schedules_update(
                     enabled=enabled,
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Power-saving schedule updated.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
             else:
@@ -398,8 +396,7 @@ def power_saving_schedules_delete(
             with cli_ctx.status(f"Deleting power-saving schedule {schedule_id}..."):
                 result = await client.delete_power_saving_schedule(schedule_id, cli_ctx.network_id)
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print("[bold green]Power-saving schedule deleted.[/bold green]")
             else:
                 console.print("[red]Failed to delete power-saving schedule[/red]")

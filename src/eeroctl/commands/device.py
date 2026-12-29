@@ -28,7 +28,13 @@ from ..options import apply_options, common_options, force_option, network_optio
 from ..output import OutputFormat
 from ..safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ..transformers import extract_data, extract_devices, normalize_device
-from ..utils import looks_like_sdk_reference, progressive, run_with_client, write_if_changed
+from ..utils import (
+    looks_like_sdk_reference,
+    progressive,
+    run_with_client,
+    write_accepted,
+    write_if_changed,
+)
 
 
 def _find_device(devices: list, identifier: str) -> Optional[Dict[str, Any]]:
@@ -314,8 +320,7 @@ def device_rename(
                 result = await client.set_device_nickname(target["id"], name, cli_ctx.network_id)
 
             # Check result
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 console.print(f"[bold green]Device renamed to '{name}'[/bold green]")
             else:
                 console.print("[red]Failed to rename device[/red]")
@@ -711,8 +716,7 @@ def device_wan_access(
                     target["mac"], deny=deny, network_id=cli_ctx.network_id
                 )
 
-            meta = result.get("meta", {}) if isinstance(result, dict) else {}
-            if meta.get("code") == 200 or result:
+            if write_accepted(result):
                 action = "denied" if deny else "allowed"
                 console.print(f"[bold green]Secondary WAN access {action}.[/bold green]")
                 console.print(f"[dim]Verify with `{spec.read_command}`.[/dim]")
