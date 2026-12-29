@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.1](https://github.com/fulviofreitas/eeroctl/compare/v3.8.0...v3.8.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* **dhcp:** display reservation description in table output ([#183](https://github.com/fulviofreitas/eeroctl/issues/183)) ([8a2cbbe](https://github.com/fulviofreitas/eeroctl/commit/8a2cbbee8f308a6a20494cddb5f66ace1412aa3b))
+
+### 📚 Documentation
+
+* add documentation site and retire the wiki ([a2c5272](https://github.com/fulviofreitas/eeroctl/commit/a2c527206a1a4f8a96bb477e3d08a4bebdeb27ba))
+
 ## [3.8.0](https://github.com/fulviofreitas/eeroctl/compare/v3.7.1...v3.8.0) (2026-12-04)
 
 ### ✨ Features
