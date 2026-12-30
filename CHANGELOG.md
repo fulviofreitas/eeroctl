@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1](https://github.com/fulviofreitas/eeroctl/compare/v4.0.0...v4.0.1) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **completion:** emit Click 8 completion scripts ([#193](https://github.com/fulviofreitas/eeroctl/issues/193)) ([d52888a](https://github.com/fulviofreitas/eeroctl/commit/d52888a53c4088470426327ff5b1ce374f26f562)), closes [#167](https://github.com/fulviofreitas/eeroctl/issues/167)
+
 ## [4.0.0](https://github.com/fulviofreitas/eeroctl/compare/v3.9.1...v4.0.0) (2026-12-30)
 
 ### ⚠ BREAKING CHANGES
