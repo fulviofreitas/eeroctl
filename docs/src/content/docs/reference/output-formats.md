@@ -103,7 +103,7 @@ The envelope, pretty-printed. JSON uses two-space indentation. YAML keeps the ke
 Some `show` commands, and `eero network dhcp leases`, implement only `json`. With `yaml` they print the table view, not an envelope:
 
 - `eero eero led show`, `eero eero nightlight show`, `eero eero updates show`
-- `eero network backup show`, `eero network backup status`, `eero network dhcp leases`, `eero network forwards show`, `eero network premium`, `eero network routing`, `eero network security show`, `eero network sqm show`, `eero network support show`, `eero network thread show`
+- `eero network backup show`, `eero network dhcp leases`, `eero network forwards show`, `eero network premium`, `eero network security show`, `eero network sqm show`
 - `eero network speedtest run`
 - `eero profile schedule show`
 

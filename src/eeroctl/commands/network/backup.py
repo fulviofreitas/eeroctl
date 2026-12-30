@@ -19,7 +19,6 @@ Note: eero-api 8.0.1 removed `get_backup_network`, `get_backup_status`,
 """
 
 import asyncio
-import json
 import sys
 from typing import Any, Optional
 
@@ -35,6 +34,7 @@ from ...formatting.backup_access_points import (
     print_backup_ssid_discovery,
 )
 from ...options import apply_options, common_options, force_option, network_option
+from ...output import json_panel
 from ...safety import (
     SafetyContext,
     SafetyError,
@@ -218,21 +218,15 @@ def backup_status(ctx: click.Context) -> None:
             events_data = extract_data(raw_events) if isinstance(raw_events, dict) else {}
             status_output = {"usage": usage_data, "events": events_data}
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(status_output, "eero.network.backup.status/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(status_output, "eero.network.backup.status/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(status_output, "eero.network.backup.status/v1")
             else:
                 # Shapes are undocumented (eero-api 8.0.1); render with the
                 # same generic key/value dump used elsewhere for undocumented
                 # data instead of f-string `repr()`-ing the raw dicts.
-                console.print(
-                    Panel(
-                        json.dumps(status_output, indent=2, default=str),
-                        title="Backup Status",
-                        border_style="blue",
-                    )
-                )
+                console.print(json_panel(status_output, "Backup Status"))
 
         await run_with_client(get_status)
 

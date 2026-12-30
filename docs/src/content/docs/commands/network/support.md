@@ -60,8 +60,8 @@ Shows the support information the API holds for the network, as returned by the 
 default output, it prints the response as indented JSON inside a panel.
 
 This command has no local options; put `--network-id` or `--output` before the command path.
-It recognizes `json` (envelope with the raw response) and `list` (key/value lines); any other
-format, including `yaml` and `text`, shows the panel.
+`json` and `yaml` print the envelope with the raw response, and `list` and `text` print key/value
+lines.
 
 ```console title="Synopsis"
 eero network support show [OPTIONS]
@@ -74,8 +74,8 @@ eero --output json network support show
 
 ## Output formats
 
-`eero network support show` honors the global `--output json` (`schema`
-`eero.network.support.show/v1`) and `--output list`; other formats show the panel. `support bundle
+`eero network support show` honors every value of the global `--output` option (`schema`
+`eero.network.support.show/v1`). `support bundle
 export` writes its JSON to the file and prints only a status line; it has no `--output` option of
 its own (its `-o` means `--out`). See [Output formats](/reference/output-formats/).
 
