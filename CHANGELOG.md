@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.4](https://github.com/fulviofreitas/eeroctl/compare/v4.0.3...v4.0.4) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **cli:** honor yaml and text output in every read command ([#201](https://github.com/fulviofreitas/eeroctl/issues/201)) ([d0c192f](https://github.com/fulviofreitas/eeroctl/commit/d0c192f5ccc942d1e40b70241b9d37c0b226ba47))
+
 ## [4.0.3](https://github.com/fulviofreitas/eeroctl/compare/v4.0.2...v4.0.3) (2026-12-30)
 
 ### 🐛 Bug Fixes
