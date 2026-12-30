@@ -312,7 +312,7 @@ class TestDoctorChecks:
 
         result = self._doctor(runner)
 
-        assert result.exit_code == 0, result.output
+        assert result.exit_code == (1 if status == "fail" else 0), result.output
         assert self._checks(result) == {
             **HEALTHY_CHECKS,
             name: (status, str(exc) if message is None else message),
@@ -325,12 +325,36 @@ class TestDoctorChecks:
 
         result = runner.invoke(cli, ["troubleshoot", "doctor"])
 
-        assert result.exit_code == 0, result.output
+        assert result.exit_code == 1, result.output
         output = " ".join(click.unstyle(result.output).split())
         assert "Network Status" in output
         assert "FAIL" in output
         assert "Request timed out" in output
         assert "Issues detected" in output
+        # The exit comes after the report: later checks are all still listed.
+        assert all(name in output for name in HEALTHY_CHECKS)
+
+    @pytest.mark.parametrize(
+        ("method", "code", "summary"),
+        [
+            (None, 0, "All checks passed"),
+            ("get_devices", 0, "Some warnings detected"),
+            ("get_eeros", 1, "Issues detected"),
+        ],
+        ids=["pass", "warn-only", "fail"],
+    )
+    def test_table_exit_code_follows_the_overall_result(
+        self, runner, client, method, code, summary
+    ):
+        if method:
+            setattr(client, method, AsyncMock(side_effect=EeroTimeoutException("timed out")))
+
+        result = runner.invoke(cli, ["troubleshoot", "doctor"])
+
+        assert result.exit_code == code, result.output
+        output = " ".join(click.unstyle(result.output).split())
+        assert summary in output
+        assert all(name in output for name in HEALTHY_CHECKS)
 
     @pytest.mark.parametrize(
         "bug", [RuntimeError("session used outside its context"), TypeError("bug")], ids=_exc_id

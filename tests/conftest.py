@@ -8,8 +8,11 @@ from typing import Any, Callable, Dict, Iterator, Optional, Type
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import yaml
 from click.testing import CliRunner
 from eero.exceptions import EeroException
+
+from eeroctl.main import cli
 
 #: The full `EEROCTL_*` environment-variable surface documented in the v8
 #: migration plan §3.4 (Q6): one `auto_envvar_prefix="EEROCTL"` var per
@@ -232,3 +235,39 @@ def api_error() -> Callable[..., EeroException]:
         return cls(message, envelope=envelope, error_code=error_code)
 
     return _build
+
+
+@pytest.fixture
+def check_empty_read(
+    cli_runner: CliRunner, mock_client: AsyncMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., None]:
+    """Run a read that finds nothing and assert stdout is only the command's envelope.
+
+    ``responses`` maps each facade method the command calls to the ``data`` of
+    its envelope. ``output_format`` is ``json`` or ``yaml``.
+    """
+    monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
+
+    def _check(
+        output_format: str,
+        command: str,
+        responses: Dict[str, Any],
+        schema: str,
+        data: Any,
+    ) -> None:
+        for method, payload in responses.items():
+            envelope = {"meta": {"code": 200}, "data": payload}
+            setattr(mock_client, method, AsyncMock(return_value=envelope))
+
+        result = cli_runner.invoke(cli, ["--output", output_format, *command.split()])
+
+        assert result.exit_code == 0, result.output
+        # Parsing all of stdout fails if any human-readable text is mixed in.
+        load = json.loads if output_format == "json" else yaml.safe_load
+        parsed = load(result.stdout)
+        assert set(parsed) == {"schema", "data", "meta"}
+        assert parsed["schema"] == schema
+        assert parsed["data"] == data
+        assert type(parsed["data"]) is type(data)
+
+    return _check

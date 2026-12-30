@@ -137,7 +137,8 @@ def eero_list(ctx: click.Context, output: Optional[str], network_id: Optional[st
             eeros = extract_eeros(raw_response)
             normalized = [normalize_eero(e) for e in eeros]
 
-            if not normalized:
+            # Other formats render the empty result below.
+            if not normalized and cli_ctx.output_format == OutputFormat.TABLE:
                 console.print("[yellow]No Eero devices found[/yellow]")
                 return
 

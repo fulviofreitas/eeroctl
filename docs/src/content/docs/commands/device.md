@@ -124,8 +124,9 @@ in that order, or `Unknown`. The status is `connected`, `blocked` (connected but
 
 With `--output list`, each device is one line of fixed-width columns in the same order as the
 table, which suits `grep`, `awk`, and `cut`. With `json` or `yaml`, the data is a list of
-normalized device records. If the network has no devices, the command prints `No devices found`
-and exits with code 0, in every output format.
+normalized device records. If the network has no devices, table output prints
+`No devices found`, `json` and `yaml` print the envelope with an empty `data` list, and `list` and
+`text` print nothing. All exit with code 0.
 
 ```console title="Synopsis"
 eero device list [OPTIONS]

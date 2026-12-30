@@ -9,9 +9,11 @@ Tests cover:
 - eero updates subcommands
 """
 
+import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from eeroctl.main import cli
@@ -387,3 +389,52 @@ class TestEeroUpdates:
 
         assert result.exit_code == 0
         assert "Check for available updates" in result.output
+
+
+class TestEeroListEmpty:
+    """``eero list`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "eero list",
+            {"get_eeros": []},
+            "eero.eero.list/v1",
+            [],
+        )
+
+
+class TestEeroUpdatesCheckStructured:
+    """``eero updates check`` emits the same data shape with and without an update."""
+
+    @pytest.fixture
+    def runner(self) -> CliRunner:
+        return CliRunner()
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    @pytest.mark.parametrize(
+        ("payload", "expected"),
+        [
+            (
+                {"has_update": True, "target_firmware": "v9.9.9"},
+                {"has_update": True, "target_firmware": "v9.9.9"},
+            ),
+            (
+                {"has_update": False, "target_firmware": "v9.9.9"},
+                {"has_update": False, "target_firmware": None},
+            ),
+            ({}, {"has_update": False, "target_firmware": None}),
+        ],
+    )
+    def test_envelope(self, runner, output_format, payload, expected):
+        client = _mock_client(get_updates={"meta": {"code": 200}, "data": payload})
+
+        with patch("eeroctl.utils.EeroClient", return_value=client):
+            result = runner.invoke(cli, ["--output", output_format, "eero", "updates", "check"])
+
+        assert result.exit_code == 0
+        parse = json.loads if output_format == "json" else yaml.safe_load
+        envelope = parse(result.stdout)
+        assert envelope["schema"] == "eero.eero.updates.check/v1"
+        assert envelope["data"] == expected

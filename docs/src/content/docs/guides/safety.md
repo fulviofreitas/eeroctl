@@ -85,7 +85,7 @@ A command's own `--no-force` turns off a global `--force` or `EEROCTL_FORCE` for
 `--force` skips the `REBOOT` prompt. A forced mesh-restarting write takes the whole network offline a few minutes later. Never put `--force` on a mesh-restarting command in an unattended script unless a person has decided that the outage is acceptable.
 :::
 
-`eero auth clear` only honors its own `--force` or `-f`; the global option and `EEROCTL_FORCE` don't skip its prompt.
+`eero auth clear` also honors all three, as well as its own `--force` or `-f`.
 
 ## Never prompt with --non-interactive
 

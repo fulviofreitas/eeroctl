@@ -77,12 +77,13 @@ eero --network-id YOUR-NETWORK-ID --output json network speedtest run
 
 Shows the most recent speed test result: download and upload speed in Mbps, latency in ms, and
 when the test ran. It reads the same list as `history --limit 1` and takes the newest entry. If
-the network has no results yet, it prints `No speed test results available` and exits with code 0,
-in every output format.
+the network has no results yet, the command exits with code 0: table output prints
+`No speed test results available`, `json` and `yaml` print the envelope with `data` set to `null`,
+and `list` and `text` print nothing.
 
 This command has no local options; put `--network-id` or `--output` before the command path.
-It recognizes `json` (envelope with the raw result) and `list` (key/value lines). Any other format,
-including `yaml` and `text`, shows the default panel.
+It recognizes `json` and `yaml` (envelope with the raw result) and `list` (key/value lines). Any
+other format, including `text`, shows the default panel when there is a result.
 
 ```console title="Synopsis"
 eero network speedtest show [OPTIONS]
@@ -98,7 +99,7 @@ eero --output json network speedtest show | jq '.data.down.value'
 | Command | `--output` support | `schema` |
 |---|---|---|
 | `eero network speedtest history` | All formats, local or global option | `eero.network.speedtest.history/v1` |
-| `eero network speedtest show` | Global option only; `json` and `list` are honored, other values show the panel | `eero.network.speedtest.show/v1` |
+| `eero network speedtest show` | Global option only; `json`, `yaml`, and `list` are honored, other values show the panel; with no results, `text` is honored too | `eero.network.speedtest.show/v1` |
 | `eero network speedtest run` | Global option only; only `json` is honored, other values print the status line | `eero.network.speedtest.run/v1` |
 
 See [Output formats](/reference/output-formats/).

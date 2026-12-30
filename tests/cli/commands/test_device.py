@@ -867,3 +867,17 @@ class TestSkipUnchangedAndReadCommandHints:
             json.loads(result.stdout)
         assert "Write accepted" not in result.stdout
         assert "verify with" not in result.stdout.lower()
+
+
+class TestDeviceListEmpty:
+    """``device list`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "device list",
+            {"get_devices": []},
+            "eero.device.list/v1",
+            [],
+        )

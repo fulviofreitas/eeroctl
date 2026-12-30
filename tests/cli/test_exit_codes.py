@@ -3,9 +3,16 @@
 Tests cover:
 - ExitCode enum values and consistency
 - Exit code descriptions mapping
+- Exit codes of command failure paths that used to exit 0 (issue #169)
 """
 
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from eero.exceptions import EeroAuthenticationException, EeroNotFoundException
+
 from eeroctl.exit_codes import EXIT_CODE_DESCRIPTIONS, ExitCode
+from eeroctl.main import cli
 
 
 class TestExitCode:
@@ -159,3 +166,59 @@ class TestExitCodeUsability:
 
         # Should include the name
         assert "AUTH_REQUIRED" in repr(code) or "AUTH_REQUIRED" in str(code)
+
+
+class TestFailurePathExitCodes:
+    """Failures that print an error must not exit 0 (issue #169)."""
+
+    @pytest.fixture
+    def client(self, mock_client, tmp_path, monkeypatch):
+        # After mock_client, which scrubs EEROCTL_CONFIG_DIR.
+        monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
+        mock_client.set_preferred_network = MagicMock()
+        mock_client.logout = AsyncMock(return_value=False)
+        mock_client.login = AsyncMock(return_value=True)
+        mock_client.verify = AsyncMock(return_value=False)
+        for method in ("get_eeros", "get_devices", "get_diagnostics", "get_entitlement_features"):
+            setattr(mock_client, method, AsyncMock(return_value={"data": []}))
+        return mock_client
+
+    @pytest.mark.parametrize(
+        ("args", "method", "error", "expected"),
+        [
+            ("auth logout", None, None, ExitCode.GENERIC_ERROR),
+            ("auth login --force", None, None, ExitCode.AUTH_REQUIRED),
+            ("auth clear", None, None, ExitCode.SAFETY_RAIL),
+            (
+                "troubleshoot doctor",
+                "get_network",
+                EeroNotFoundException("network", "x"),
+                ExitCode.GENERIC_ERROR,
+            ),
+            (
+                "network use x",
+                "get_network",
+                EeroNotFoundException("network", "x"),
+                ExitCode.NOT_FOUND,
+            ),
+            (
+                "network use x",
+                "get_network",
+                EeroAuthenticationException("no"),
+                ExitCode.AUTH_REQUIRED,
+            ),
+        ],
+        ids=["logout", "login", "clear", "doctor", "use-not-found", "use-auth"],
+    )
+    def test_failure_exit_code(self, cli_runner, client, args, method, error, expected):
+        if method:
+            setattr(client, method, AsyncMock(side_effect=error))
+
+        # Every prompt is answered: codes are wrong and confirmations declined.
+        with (
+            patch("eeroctl.commands.auth.Prompt.ask", return_value="000000"),
+            patch("eeroctl.commands.auth.Confirm.ask", return_value=False),
+        ):
+            result = cli_runner.invoke(cli, args.split())
+
+        assert result.exit_code == expected, result.output

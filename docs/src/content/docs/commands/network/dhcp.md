@@ -242,8 +242,9 @@ eero network dhcp reservation update YOUR-RESERVATION-ID --config-json '{"ip": "
 
 Lists the DHCP reservations on the network. The default output is a `DHCP Reservations` table with
 the columns MAC, IP, and Description; if there are none, it prints `No DHCP reservations configured`
-and exits with code 0. `--output json` prints the reservations in the standard envelope; every
-other format prints the table.
+and exits with code 0. `--output json` and `yaml` print the reservations in the standard envelope,
+with an empty `data` list if there are none. With no reservations, `text` prints nothing. Otherwise,
+every other format prints the table.
 
 This command has no local options. To choose the network or output format, put the global options
 before the command path.
@@ -321,8 +322,9 @@ eero network dhcp show --output yaml
 ## Output formats
 
 `eero network dhcp show` honors `--output` (`table`, `list`, `json`, `yaml`, `text`).
-`eero network dhcp reservations` and `eero network dhcp leases` honor only `json`, through the
-global option before the command path; every other format prints the table.
+`eero network dhcp reservations` honors `json` and `yaml`, and `eero network dhcp leases` honors
+only `json`, both through the global option before the command path; every other format prints the
+table. The exception is an empty `reservations` result, where `text` prints nothing.
 
 | Command | `schema` |
 |---|---|

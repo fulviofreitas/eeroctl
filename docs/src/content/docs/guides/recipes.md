@@ -65,7 +65,7 @@ eero --non-interactive -o json device list \
 **Notes:**
 
 - The list includes devices that aren't connected now; filter with `select(.connected)` if you only want current ones.
-- An empty network prints `No devices found` instead of JSON, so `jq` fails. Check the exit status of the pipeline in scripts.
+- An empty network produces a CSV file with only the header row.
 
 ## Find which eero a device is connected to
 

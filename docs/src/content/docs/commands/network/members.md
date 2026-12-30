@@ -195,7 +195,7 @@ Lists the people who share access to the network. The table shows each member's 
 role, and status (email is shown on purpose, because the point of the command is to show who has
 access). `list` and `text` output go through the generic renderer, which redacts sensitive-looking
 keys, including email; `json` and `yaml` output the full payload. With no members, the table output
-prints `No members found`.
+prints `No members found`, and `list` and `text` print nothing.
 
 ```console title="Synopsis"
 eero network members list [OPTIONS]

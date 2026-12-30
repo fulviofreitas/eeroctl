@@ -164,7 +164,7 @@ def auth_login(ctx: click.Context, force: bool, no_keyring: bool) -> None:
     # - Otherwise, use the saved preference (defaults to keyring)
     use_keyring = not no_keyring if no_keyring else get_auth_method() == "keyring"
 
-    async def run() -> None:
+    async def run() -> bool:
         async with build_client(use_keyring=use_keyring) as client:
             if client.is_authenticated and not force:
                 # Validate session is actually working, not just locally present
@@ -174,18 +174,21 @@ def auth_login(ctx: click.Context, force: bool, no_keyring: bool) -> None:
                         "[bold yellow]Already authenticated.[/bold yellow] "
                         "Use --force to login again."
                     )
-                    return
+                    return True
                 except EeroAuthenticationException:
                     # Session expired, continue with login flow
                     console.print("[yellow]Session expired. Starting new login...[/yellow]")
 
-            await _interactive_login(client, force, console, cli_ctx)
+            if not await _interactive_login(client, force, console, cli_ctx):
+                return False
 
             # Save the auth_method preference for future commands
             set_auth_method("keyring" if use_keyring else "cookie_file")
+            return True
 
     try:
-        asyncio.run(run())
+        if not asyncio.run(run()):
+            sys.exit(ExitCode.AUTH_REQUIRED)
     except EeroAuthenticationException as e:
         cli_ctx.renderer.render_error(_render_auth_error(e))
         sys.exit(ExitCode.AUTH_REQUIRED)
@@ -395,6 +398,7 @@ def auth_logout(ctx: click.Context) -> None:
                         console.print("[bold green]Logged out successfully[/bold green]")
                     else:
                         console.print("[bold red]Failed to logout[/bold red]")
+                        sys.exit(ExitCode.GENERIC_ERROR)
                 except EeroException as ex:
                     console.print(f"[bold red]Error:[/bold red] {ex}")
                     sys.exit(ExitCode.GENERIC_ERROR)
@@ -423,14 +427,17 @@ def auth_clear(ctx: click.Context, force: bool) -> None:
     if _refuse_if_session_token_managed(cli_ctx):
         sys.exit(ExitCode.USAGE_ERROR)
 
+    # The global --force/-y/--yes and EEROCTL_FORCE count as well as --force/-f.
+    force = force or cli_ctx.force
+
     if not force and not cli_ctx.non_interactive:
         confirmed = Confirm.ask(
             "This will clear all authentication data. Continue?",
             default=False,
         )
         if not confirmed:
-            console.print("[yellow]Cancelled[/yellow]")
-            return
+            cli_ctx.renderer.render_error("Cancelled")
+            sys.exit(ExitCode.SAFETY_RAIL)
     elif cli_ctx.non_interactive and not force:
         cli_ctx.renderer.render_error(
             "Clearing auth data requires confirmation. Use --force in non-interactive mode."

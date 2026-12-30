@@ -1,9 +1,9 @@
 ---
 title: Migration guide
-description: Everything that changed when eeroctl moved from 2.x to 3.x, including removed and renamed commands, new confirmation tiers, exit codes, environment variable names, credential storage, and how to roll back to 2.21.8.
+description: What changed in eeroctl 3.0.0 and later releases, including 4.0.0, that affects how you run or script it, such as removed and renamed commands, confirmation tiers, exit codes, output, environment variable names, credential storage, and how to roll back to 2.21.8.
 ---
 
-eeroctl 3.0.0 moved from eero-api 6 to [eero-api](https://eero-api-docs.pages.dev/) 8. The SDK changed how it signs in, how it stores credentials, which API calls exist, and how errors are classified. Most of that is invisible day to day; this page lists everything that isn't, plus the changes in later 3.x releases that affect scripts.
+eeroctl 3.0.0 moved from eero-api 6 to [eero-api](https://eero-api-docs.pages.dev/) 8. The SDK changed how it signs in, how it stores credentials, which API calls exist, and how errors are classified. Most of that is invisible day to day; this page lists everything that isn't, plus the changes in later releases, including 4.0.0, that affect scripts.
 
 ## Who is affected
 
@@ -18,6 +18,7 @@ eeroctl 3.0.0 moved from eero-api 6 to [eero-api](https://eero-api-docs.pages.de
 | Use `eero network guest set --password` | [Guest network password](#guest-network-password-has-its-own-commands) |
 | Use `eero eero nightlight schedule --on-time` or `--off-time` | [Nightlight schedule flags](#nightlight-schedule-flags-are-renamed) |
 | Script `network sqm`, `profile schedule`, `profile dns filters`, `network power-saving schedules`, or `network list` | [Changes in 3.7.0 and 3.8.0](#changes-in-370-and-380) |
+| Script `troubleshoot doctor`, `network use`, `auth` commands, `updates check`, or reads that can return no results | [Changes in 4.0.0](#changes-in-400) |
 | Share the machine with another eero-api 8 program | [Credentials](#credentials) |
 
 ## Removed commands
@@ -96,7 +97,7 @@ See [Verified writes](#verified-writes) for which writes are verified.
 
 ### EEROCTL_FORCE disables every prompt, and says so
 
-`EEROCTL_FORCE=1` skips confirmation at every level, including `REBOOT`, `DISCONNECT`, and `DELETE`, the same as `--force`. Whenever force comes from the environment, eeroctl prints `note: confirmation prompts disabled by EEROCTL_FORCE` on stderr, on reads as well as writes. `--quiet` hides it. Set the variable per job or per command, never in a shell profile. `eero auth clear` ignores it.
+`EEROCTL_FORCE=1` skips confirmation at every level, including `REBOOT`, `DISCONNECT`, and `DELETE`, the same as `--force`. Whenever force comes from the environment, eeroctl prints `note: confirmation prompts disabled by EEROCTL_FORCE` on stderr, on reads as well as writes. `--quiet` hides it. Set the variable per job or per command, never in a shell profile.
 
 ### LED commands apply
 
@@ -220,6 +221,19 @@ If you've already deleted the backup, `eero auth login` is the only option.
 - **More writes are verified:** `eero profile schedule update` (and `schedule set` when it changes an existing Bedtime), `eero profile create`, `eero profile delete`, and `eero network power-saving schedules create`, `update`, and `delete` no longer print the unverified note. Their prompts are unchanged.
 - **`network power-saving schedules create|update --day`** accepts full day names or three-letter abbreviations in any case. An unknown day is a usage error (exit code 2).
 - **`eero profile dns filters set` checks its result.** When the network's DNS policies are off, the API accepts the change and applies nothing. The command now says that the API accepted the change but didn't apply it, lists the flags that didn't change, and exits with code 6.
+
+## Changes in 4.0.0
+
+Several commands now exit with an error code where they exited 0, and some output changed.
+
+- **`troubleshoot doctor` exits 1 when a check fails.** The results are still printed. Under `set -e`, a failed check now stops your script, so handle the status, for example with `if ! eero troubleshoot doctor; then …; fi`.
+- **`network use` verifies the network before saving it.** If it can't, it exits non-zero and saves nothing, so your previous preferred network stays in place. Sign in before you run it, make sure the machine is online, and check the exit code. An empty ID is a usage error (exit code 2).
+- **`auth clear` exits 8 when you decline its prompt.** It also skips the prompt when `EEROCTL_FORCE` or the global `--force`, `-y`, or `--yes` is set. If you rely on the prompt, unset `EEROCTL_FORCE` and don't pass those flags; otherwise, expect the data to be cleared without asking.
+- **`auth login` exits 3 after three wrong codes,** and doesn't save the authentication method preference. **`auth logout` exits 1 when the API reports failure.** Check the exit status instead of assuming that either one worked.
+- **Empty results in JSON and YAML are an envelope with empty or `null` data,** not a message such as `No devices found`. Check the list in the envelope instead of matching text, for example `jq -e '.data | length == 0'`. For `network forwards list`, check `.data.data`; for `profile apps list`, check `.data.blocked_apps`.
+- **Empty results in `list` and `text` output no longer print `No data to display.`** Don't match that message.
+- **`network forwards list`, `network dhcp reservations`, `profile apps list`, and `network speedtest show` print an envelope in YAML,** not a table. Parse the envelope.
+- **`eero eero updates check` follows `--output`** instead of always printing text. If your script matches the text but sets another format, for example through `EEROCTL_OUTPUT`, read `.data.has_update` from JSON output instead.
 
 ## Verified writes
 

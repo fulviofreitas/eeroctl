@@ -91,7 +91,13 @@ def updates_check(ctx: click.Context) -> None:
             updates = extract_data(raw_updates) if isinstance(raw_updates, dict) else {}
 
             has_update = updates.get("has_update", False)
-            if has_update:
+            if cli_ctx.is_structured_output():
+                data = {
+                    "has_update": bool(has_update),
+                    "target_firmware": updates.get("target_firmware") if has_update else None,
+                }
+                cli_ctx.render_structured(data, "eero.eero.updates.check/v1")
+            elif has_update:
                 target = updates.get("target_firmware", "N/A")
                 console.print(f"[bold green]Update available: {target}[/bold green]")
             else:

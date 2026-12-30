@@ -93,8 +93,9 @@ detected.`, or `⚠ Issues detected. Review the checks above.`. In `json`, `yaml
 output, the payload has a `checks` list (`name`, `status`, `message`) and an `overall` field that
 is `fail` when any check failed and `pass` otherwise.
 
-A failed check doesn't change the exit code: the command exits with code 0 after reporting. In a
-script, read `overall` from the JSON output instead.
+When `overall` is `fail`, the command exits with code 1 after printing the results, in every
+output format. Warnings alone exit with code 0. Errors from the API, including not being signed
+in, are reported as check results, so they don't produce their usual exit codes.
 
 ```console title="Synopsis"
 eero troubleshoot doctor [OPTIONS]
@@ -186,16 +187,16 @@ one: it prints status messages to stderr and nothing to stdout. See
 
 | Code | Meaning | Commands on this page |
 |---|---|---|
-| `0` | Success, including a `doctor` run with failed checks | All |
-| `1` | The API didn't accept the write, or an unexpected or rate-limit error | All |
+| `0` | Success | All |
+| `1` | The API didn't accept the write, an unexpected or rate-limit error, or a `doctor` run with a failed check | All |
 | `2` | Invalid usage, such as a missing `--target`, or a Click usage error | All |
-| `3` | Not signed in or the session token expired | All |
-| `4` | The API denied permission | All |
-| `5` | The API reported that the network wasn't found | All |
-| `6` | The API reported a conflict | All |
-| `7` | The request timed out | All |
-| `12` | The feature isn't available on this network | All |
-| `13` | The API blocked this client version | All |
-| `14` | Could not reach the Eero API | All |
+| `3` | Not signed in or the session token expired | All except `doctor` |
+| `4` | The API denied permission | All except `doctor` |
+| `5` | The API reported that the network wasn't found | All except `doctor` |
+| `6` | The API reported a conflict | All except `doctor` |
+| `7` | The request timed out | All except `doctor` |
+| `12` | The feature isn't available on this network | All except `doctor` |
+| `13` | The API blocked this client version | All except `doctor` |
+| `14` | Could not reach the Eero API | All except `doctor` |
 
 See [Exit codes](/reference/exit-codes/) for the full list.

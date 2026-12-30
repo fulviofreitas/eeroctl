@@ -373,8 +373,9 @@ eero profile dns filters show "Kids" --output json | jq '.data.filters'
 
 Lists every profile on the network with its ID, name, status (`Active` or `Paused`), whether a
 schedule is enabled, whether it is the default profile, whether Eero Plus features are on for it,
-and its device count. If the network has no profiles, it prints `No profiles found` and exits with
-code 0.
+and its device count. If the network has no profiles, table output
+prints `No profiles found`, `json` and `yaml` print the envelope with an empty `data` list, and
+`list` and `text` print nothing. All exit with code 0.
 
 With `--output list`, each profile is one line of space-separated columns in the same order: ID,
 name, `active` or `paused`, `enabled` or `-`, `yes` or `-` (default), `yes` or `-` (Eero Plus),
@@ -667,13 +668,13 @@ These commands honor `--output`:
 | `eero profile show` | all | `eero.profile.show/v1` |
 | `eero profile create` | all | `eero.profile.create/v1` |
 | `eero profile dns filters show` | all | `eero.profile.dns.filters.show/v1` |
-| `eero profile apps list` | `json`, `list`, `table` | `eero.profile.apps.list/v1` |
+| `eero profile apps list` | `json`, `yaml`, `list`, `table` | `eero.profile.apps.list/v1` |
 | `eero profile schedule show` | `json`, `list`, `table` | `eero.profile.schedule.show/v1` |
 
-`eero profile apps list` and `eero profile schedule show` accept `--output yaml` and
-`--output text` but print the default human-readable view instead. With `--output list`, they print `key: value`
-text. `eero profile list` prints `No profiles found` as plain text, not an envelope, when the
-network has no profiles.
+`eero profile apps list` prints the standard envelope with `--output yaml`. `eero profile schedule
+show` accepts `--output yaml` but prints the default human-readable view instead. Both do the same
+with `--output text`. With `--output list`, they print `key: value` text. The exception is a profile
+with no blocked apps: `apps list` then prints the structured result for `text` too.
 
 The other commands (`apps block|unblock`, `delete`, `devices set`, `dns allow|block`,
 `dns filters set`, `pause`, `unpause`, `rename`, `schedule clear|delete|set|update`) don't take a

@@ -29,7 +29,7 @@ After a successful sign-in, eeroctl does the following:
 - Saves the storage method as `auth_method` in `config.json`.
 - Saves the first network on your account as the preferred network, so later commands don't need `--network-id`. Change it with [`eero network use`](/commands/network/#eero-network-use).
 
-If a code is wrong, eeroctl asks `Resend verification code?` and lets you try again. After three failed codes it prints `Too many failed attempts`; run `eero auth login` again to start over.
+If a code is wrong, eeroctl asks `Resend verification code?` and lets you try again. After three failed codes it prints `Too many failed attempts` and exits with code 3; run `eero auth login` again to start over.
 
 ### Sign-in options
 
@@ -128,7 +128,7 @@ eeroctl has two commands that end a session. Choose based on what you want to ke
 | Command | What it does | Prompts |
 | --- | --- | --- |
 | [`eero auth logout`](/commands/auth/#eero-auth-logout) | Ends the session with the Eero API and clears the session token. Keeps `config.json`, so your preferred network and output settings survive. | No |
-| [`eero auth clear`](/commands/auth/#eero-auth-clear) | Removes every stored credential and deletes `config.json`. | Yes, unless you pass `--force` or `-f` |
+| [`eero auth clear`](/commands/auth/#eero-auth-clear) | Removes every stored credential and deletes `config.json`. | Yes, unless you pass `--force` or `-f`, or set `EEROCTL_FORCE` |
 
 Both commands also remove the legacy credential backup if one exists, and print `removed pre-v8 credential backup` on stderr when they do.
 
@@ -139,7 +139,7 @@ Authentication data cleared
 ```
 
 :::note
-`eero auth clear` only accepts its own `--force` or `-f`. The global `--force` option and `EEROCTL_FORCE` don't skip its prompt. With `--non-interactive` and no `-f`, it exits with code 8 and prints `Clearing auth data requires confirmation. Use --force in non-interactive mode.`
+`eero auth clear` accepts its own `--force` or `-f`, the global `--force`, `-y`, or `--yes`, and `EEROCTL_FORCE`. If you answer N, or pass `--non-interactive` without any of these, it exits with code 8. In non-interactive mode, it prints `Clearing auth data requires confirmation. Use --force in non-interactive mode.`
 :::
 
 ## Accounts that sign in with Amazon

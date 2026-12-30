@@ -34,11 +34,12 @@ Messages are printed on stderr. Where a message is shown below, `…` stands for
 The command finished. This includes:
 
 - A write that eeroctl skipped because the setting already had the requested value (`Already configured as requested; no change made.`).
-- `eero auth clear` when you answer N at its prompt (it prints `Cancelled`).
-- `eero troubleshoot doctor`, even when a check fails. Read `.data.overall` instead.
 
 ### 1: Generic error
 
+- `eero troubleshoot doctor` when `overall` is `fail`. The results are still printed on stdout.
+- `eero auth logout` when the API rate-limits the request: `Error: …`, printed on stdout. Other API and network failures don't fail the command; see [`eero auth logout`](/commands/auth/#eero-auth-logout).
+- `eero network use` when the API returns the network in an unexpected shape: `Could not verify network …`.
 - A write that the API didn't accept: `Write was not applied.`, or a command-specific message such as `Failed to set DNS mode`.
 - The API rate-limited the request: `Rate limited. Please wait Ns and try again.`
 - An API error with a status code that has no specific mapping: `API error (STATUS): …`. This includes a rate-limit response that eero-api doesn't recognize as one.
@@ -62,6 +63,7 @@ The command finished. This includes:
 - No session is stored: `Authentication required. Run 'eero auth login' first.`, or `Not authenticated` followed by `Please login first: eero auth login`.
 - The API rejected the session (HTTP 401): `Session expired. Run 'eero auth login' to re-authenticate.`
 - `eero auth status --check` when you aren't signed in or the session is invalid.
+- `eero auth login` after three wrong verification codes: `Too many failed attempts`.
 - `eero auth login` couldn't request a verification code, for example because the email address or phone number was rejected.
 
 Fix: run [`eero auth login`](/commands/auth/#eero-auth-login), or refresh `EEROCTL_SESSION_TOKEN`.
@@ -92,8 +94,9 @@ Safe to retry for reads. For writes, read the setting first: the change might ha
 Nothing was changed, because a confirmation was needed and not given:
 
 - `--non-interactive` without `--force` on a write that asks for confirmation: `Operation '…' on '…' requires confirmation. Use --force to proceed in non-interactive mode.`
-- `eero auth clear` with `--non-interactive` and without its own `-f`: `Clearing auth data requires confirmation. Use --force in non-interactive mode.`
+- `eero auth clear` with `--non-interactive` and without `--force`: `Clearing auth data requires confirmation. Use --force in non-interactive mode.`
 - You answered N at a Y/N prompt: `Operation cancelled by user.`
+- You answered N at the `eero auth clear` prompt: `Cancelled`.
 - You typed the wrong phrase: `Confirmation phrase mismatch. Expected 'REBOOT'.`
 
 See [Confirmations and safety](/guides/safety/).

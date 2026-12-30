@@ -300,3 +300,17 @@ class TestExtractMembersList:
 
     def test_returns_empty_list_for_non_dict_non_list(self):
         assert extract_members_list(None) == []
+
+
+class TestMembersListEmpty:
+    """``network members list`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network members list",
+            {"get_members": {"members": []}},
+            "eero.network.members.list/v1",
+            {"members": []},
+        )

@@ -23,6 +23,7 @@ from eero.exceptions import (
 from keyring.errors import KeyringLocked, NoKeyringError
 
 from eeroctl.const import KEYRING_ACCOUNT_NAME, KEYRING_SERVICE_NAME
+from eeroctl.exit_codes import ExitCode
 from eeroctl.main import cli
 
 
@@ -158,6 +159,7 @@ class TestAuthLogout:
 
         result = runner.invoke(cli, ["auth", "logout"])
 
+        assert result.exit_code == 0, result.output
         assert "Not logged in" in result.output
 
     @patch("eeroctl.commands.auth.build_client")
@@ -175,6 +177,7 @@ class TestAuthLogout:
 
         result = runner.invoke(cli, ["auth", "logout"])
 
+        assert result.exit_code == 0, result.output
         assert "Logged out successfully" in result.output
 
     @patch("eeroctl.commands.auth.build_client")
@@ -187,11 +190,13 @@ class TestAuthLogout:
         mock_client.is_authenticated = True
         mock_client.logout = AsyncMock(return_value=False)
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock()
+        # A truthy __aexit__ result would swallow the SystemExit.
+        mock_client.__aexit__ = AsyncMock(return_value=False)
         mock_build_client.return_value = mock_client
 
         result = runner.invoke(cli, ["auth", "logout"])
 
+        assert result.exit_code == ExitCode.GENERIC_ERROR, result.output
         assert "Failed to logout" in result.output
 
     @patch("eeroctl.commands.auth.build_client")
@@ -283,8 +288,10 @@ class TestAuthClear:
         mock_build_client.return_value = mock_client
 
         # Decline confirmation
-        result = runner.invoke(cli, ["auth", "clear"], input="n\n")
+        with patch("eeroctl.commands.auth.Confirm.ask", return_value=False):
+            result = runner.invoke(cli, ["auth", "clear"])
 
+        assert result.exit_code == ExitCode.SAFETY_RAIL, result.output
         assert "Cancelled" in result.output
 
     @patch("eeroctl.commands.auth.build_client")
@@ -359,8 +366,10 @@ class TestAuthClear:
         mock_client.__aexit__ = AsyncMock()
         mock_build_client.return_value = mock_client
 
-        result = runner.invoke(cli, ["auth", "clear"], input="n\n")
+        with patch("eeroctl.commands.auth.Confirm.ask", return_value=False):
+            result = runner.invoke(cli, ["auth", "clear"])
 
+        assert result.exit_code == ExitCode.SAFETY_RAIL, result.output
         assert "Cancelled" in result.output
         assert backup_path.exists()
 
@@ -1378,3 +1387,114 @@ class TestAuthClearConfigFile:
         assert result.exit_code != 0
         assert isinstance(result.exception, RuntimeError)
         assert "Authentication data cleared" not in result.output
+
+
+class TestAuthLoginVerificationCodes:
+    """Only a successful login saves the auth method; running out of codes exits 3."""
+
+    @pytest.fixture
+    def client(self, mock_client, tmp_path, monkeypatch):
+        # After mock_client, which scrubs EEROCTL_CONFIG_DIR.
+        monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
+        mock_client.is_authenticated = False
+        mock_client.login = AsyncMock(return_value=True)
+        mock_client.get_networks = AsyncMock(return_value={"data": []})
+        return mock_client
+
+    @pytest.fixture
+    def set_method(self):
+        with patch("eeroctl.commands.auth.set_auth_method") as mocked:
+            yield mocked
+
+    @staticmethod
+    def _login(runner, *codes):
+        with (
+            patch("eeroctl.commands.auth.Prompt.ask", side_effect=["me@example.com", *codes]),
+            patch("eeroctl.commands.auth.Confirm.ask", return_value=False),
+        ):
+            return runner.invoke(cli, ["auth", "login", "--no-keyring"])
+
+    @pytest.mark.parametrize(
+        "verify",
+        [{"return_value": False}, {"side_effect": EeroAuthenticationException("bad code")}],
+        ids=["falsy-result", "sdk-error"],
+    )
+    def test_three_wrong_codes_exit_3_and_save_nothing(
+        self, cli_runner, client, set_method, verify
+    ):
+        client.verify = AsyncMock(**verify)
+
+        result = self._login(cli_runner, "1", "2", "3")
+
+        assert result.exit_code == ExitCode.AUTH_REQUIRED, result.output
+        assert "Too many failed attempts" in result.output
+        assert client.verify.await_count == 3
+        set_method.assert_not_called()
+
+    @pytest.mark.parametrize("results", [[True], [False, False, True]], ids=["first", "third"])
+    def test_accepted_code_saves_the_method_and_exits_0(
+        self, cli_runner, client, set_method, results
+    ):
+        client.verify = AsyncMock(side_effect=results)
+
+        result = self._login(cli_runner, *["123456"] * len(results))
+
+        assert result.exit_code == 0, result.output
+        set_method.assert_called_once_with("cookie_file")
+
+
+class TestAuthClearConfirmation:
+    """``auth clear`` honors every force spelling; otherwise it clears nothing unasked."""
+
+    @pytest.fixture
+    def config_file(self, mock_client, tmp_path, monkeypatch):
+        # After mock_client, which scrubs EEROCTL_CONFIG_DIR.
+        monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
+        path = tmp_path / "config.json"
+        path.write_text('{"preferred_network_id": "old123"}')
+        return path
+
+    def test_declined_prompt_exits_8_and_clears_nothing(self, cli_runner, mock_client, config_file):
+        with patch("eeroctl.commands.auth.Confirm.ask", return_value=False) as ask:
+            result = cli_runner.invoke(cli, ["auth", "clear"])
+
+        assert result.exit_code == ExitCode.SAFETY_RAIL, result.output
+        ask.assert_called_once()
+        mock_client.clear_auth_data.assert_not_awaited()
+        assert config_file.exists()
+
+    @pytest.mark.parametrize("extra", [[], ["--non-interactive"]], ids=["tty", "non-interactive"])
+    @pytest.mark.parametrize(
+        ("root", "local", "env"),
+        [
+            (["--force"], [], {}),
+            (["-y"], [], {}),
+            (["--yes"], [], {}),
+            ([], [], {"EEROCTL_FORCE": "1"}),
+            ([], ["--force"], {}),
+            ([], ["-f"], {}),
+        ],
+        ids=["global-force", "global-y", "global-yes", "env", "local-force", "local-f"],
+    )
+    def test_force_clears_without_prompting(
+        self, cli_runner, mock_client, config_file, monkeypatch, extra, root, local, env
+    ):
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+
+        with patch("eeroctl.commands.auth.Confirm.ask", return_value=False) as ask:
+            result = cli_runner.invoke(cli, [*extra, *root, "auth", "clear", *local])
+
+        assert result.exit_code == 0, result.output
+        ask.assert_not_called()
+        mock_client.clear_auth_data.assert_awaited_once()
+        assert not config_file.exists()
+
+    def test_non_interactive_without_force_exits_8(self, cli_runner, mock_client, config_file):
+        with patch("eeroctl.commands.auth.Confirm.ask", return_value=False) as ask:
+            result = cli_runner.invoke(cli, ["--non-interactive", "auth", "clear"])
+
+        assert result.exit_code == ExitCode.SAFETY_RAIL, result.output
+        ask.assert_not_called()
+        mock_client.clear_auth_data.assert_not_awaited()
+        assert config_file.exists()

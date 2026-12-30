@@ -23,11 +23,12 @@ eero troubleshoot doctor
 
 Each check reports pass, fail, warn, or info. With `--output json`, the data is `{"checks": [{"name", "status", "message"}], "overall": "pass" | "fail"}`, where `overall` is `fail` if any check failed.
 
-:::caution[Check `overall`, not the exit code]
-`eero troubleshoot doctor` exits with code 0 even when a check fails. In scripts, read `.data.overall`:
+:::note[Exit code]
+`eero troubleshoot doctor` exits with code 1 when `overall` is `fail`, including when you aren't
+signed in. In scripts, test the exit code:
 
 ```bash
-eero troubleshoot doctor --output json | jq -e '.data.overall == "pass"' > /dev/null \
+eero troubleshoot doctor --output json > doctor.json \
   || echo "Network health check failed"
 ```
 :::
@@ -54,7 +55,7 @@ eero network speedtest show
 eero network speedtest history --limit 5
 ```
 
-- [`eero network speedtest show`](/commands/network/speedtest/#eero-network-speedtest-show) shows the latest result: download and upload in Mbps, latency in ms, and the test time. It prints `No speed test results available` if there are none. It has no `--output` of its own; write `eero --output json network speedtest show`.
+- [`eero network speedtest show`](/commands/network/speedtest/#eero-network-speedtest-show) shows the latest result: download and upload in Mbps, latency in ms, and the test time. In table output, it prints `No speed test results available` if there are none. It has no `--output` of its own; write `eero --output json network speedtest show`.
 - [`eero network speedtest history`](/commands/network/speedtest/#eero-network-speedtest-history) lists past results. Filter with `--limit`, and with `--start` and `--end` in the `2026-01-01T00:00:00Z` format.
 
 ## Review recent events
