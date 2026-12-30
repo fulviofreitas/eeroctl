@@ -51,6 +51,24 @@ _SECRET_KEY_NAMES = (
     "preshared_key",
     "token",
     "secret",
+    # Thread credentials; the operational dataset embeds the network key.
+    "network_key",
+    "master_key",
+    "pskc",
+    "commissioning_credential",
+    "operational_dataset",
+)
+
+# Matched anywhere in a key name by `mask_thread_secrets`, on top of `_is_secret_key`.
+_THREAD_SECRET_KEY_PATTERNS = (
+    "key",
+    "psk",
+    "pass",
+    "token",
+    "secret",
+    "credential",
+    "dataset",
+    "tlv",
 )
 
 
@@ -89,6 +107,37 @@ def mask_secrets(data: Any) -> Any:
         else:
             masked[key] = mask_secrets(value)
     return masked
+
+
+def mask_thread_secrets(data: Any, *, _secret: bool = False) -> Any:
+    """Recursively mask keys and credentials in a Thread settings response.
+
+    The response is undocumented and mostly key material, so this is broader
+    than `mask_secrets`: it matches parts of key names, and masks every value
+    nested under a match. Booleans are kept, because they are flags such as
+    `enable_credential_syncing`.
+
+    Args:
+        data: The payload to mask.
+
+    Returns:
+        A masked copy; *data* itself is never mutated.
+    """
+    if isinstance(data, dict):
+        return {
+            key: mask_thread_secrets(
+                value,
+                _secret=_secret
+                or _is_secret_key(key)
+                or any(pattern in str(key).lower() for pattern in _THREAD_SECRET_KEY_PATTERNS),
+            )
+            for key, value in data.items()
+        }
+    if isinstance(data, list):
+        return [mask_thread_secrets(item, _secret=_secret) for item in data]
+    if not _secret or isinstance(data, bool):
+        return data
+    return None if data in (None, "") else MASKED_VALUE
 
 
 def contains_masked_secret(data: Any) -> bool:

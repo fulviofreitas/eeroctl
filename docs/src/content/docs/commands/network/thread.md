@@ -57,7 +57,8 @@ eero --network-id YOUR-NETWORK-ID network thread set --regenerate --force
 ### `eero network thread show`
 
 Shows the network's Thread protocol information, as returned by the API. In the default output,
-it prints the response as indented JSON inside a panel.
+it prints the response as indented JSON inside a panel. Keys and credentials are shown as `********`
+in every format, or as `null` when they aren't set.
 
 This command has no local options; put `--network-id` or `--output` before the command path.
 `json` and `yaml` print the envelope with the raw response, and `list` and `text` print key/value

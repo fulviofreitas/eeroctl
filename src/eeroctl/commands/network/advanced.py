@@ -71,6 +71,8 @@ def thread_cmd_group(ctx: click.Context) -> None:
 @click.pass_context
 def thread_show(ctx: click.Context) -> None:
     """Show Thread protocol information."""
+    from ...formatting.generic import mask_thread_secrets
+
     cli_ctx = get_cli_context(ctx)
     console = cli_ctx.console
     renderer = cli_ctx.renderer
@@ -78,7 +80,8 @@ def thread_show(ctx: click.Context) -> None:
     async def run_cmd() -> None:
         async def get_thread(client: EeroClient) -> None:
             with cli_ctx.status("Getting Thread information..."):
-                thread_data = await client.get_thread(cli_ctx.network_id)
+                raw_thread = await client.get_thread(cli_ctx.network_id)
+            thread_data = mask_thread_secrets(raw_thread)
 
             if cli_ctx.is_structured_output():
                 cli_ctx.render_structured(thread_data, "eero.network.thread.show/v1")
