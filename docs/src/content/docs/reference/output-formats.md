@@ -95,6 +95,7 @@ The data rendered as `Key: value` lines:
 - Booleans print as `yes` or `no`, `null` as `-`, and empty lists as `(none)`.
 - Nested objects are indented by two spaces under their key.
 - Items in a top-level list are separated by `---`.
+- Values print as they are, on one line, whatever the terminal width.
 
 ### json and yaml
 
