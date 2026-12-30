@@ -298,8 +298,8 @@ Write accepted. Verify with `eero network backup show`.
 ### `eero network backup show`
 
 Shows whether backup internet is on. The default output is a `Backup Internet` panel with an
-`Enabled` line. `--output json` prints the API's backup-internet data in the standard envelope, and
-`--output list` prints it as `key: value` lines; `yaml` and `text` print the same panel as `table`.
+`Enabled` line. `--output json` and `yaml` print the API's backup-internet data in the standard
+envelope, and `list` and `text` print it as `key: value` lines.
 Without Eero Plus it prints `Backup internet requires Eero Plus` and exits with code 11.
 
 This command has no local options. To choose the network or output format, put the global options
@@ -337,9 +337,9 @@ eero --output json --network-id YOUR-NETWORK-ID network backup status | jq '.dat
 ## Output formats
 
 `eero network backup access-points list` and `eero network backup access-points discover` (without
-`--start`) honor `--output` (`table`, `list`, `json`, `yaml`, `text`). `eero network backup status`
-honors the same formats through the global option before the command path. `eero network backup show`
-honors only `json` and `list` there; `yaml` and `text` print the table panel.
+`--start`) honor `--output` (`table`, `list`, `json`, `yaml`, `text`). `eero network backup show`
+and `eero network backup status` honor the same formats through the global option before the command
+path.
 
 | Command | `schema` |
 |---|---|

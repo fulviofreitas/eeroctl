@@ -354,7 +354,6 @@ def network_premium(ctx: click.Context, output: Optional[str], network_id: Optio
     """
     cli_ctx = apply_options(ctx, output=output, network_id=network_id)
     console = cli_ctx.console
-    renderer = cli_ctx.renderer
 
     async def run_cmd() -> None:
         async def check_premium(client: EeroClient) -> None:
@@ -371,8 +370,8 @@ def network_premium(ctx: click.Context, output: Optional[str], network_id: Optio
                 subscription = premium_data.get("subscription", {})
                 is_premium = subscription.get("status") == "active"
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(
                     mask_secrets({**premium_data, "is_active": is_premium}),
                     "eero.network.premium/v1",
                 )

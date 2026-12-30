@@ -76,11 +76,7 @@ def forwards_list(ctx: click.Context) -> None:
             # Extract forwards list from raw response
             forwards = extract_list(raw_response, "forwards")
 
-            if (
-                cli_ctx.is_json_output()
-                or cli_ctx.is_yaml_output()
-                or (not forwards and cli_ctx.is_structured_output())
-            ):
+            if cli_ctx.is_structured_output():
                 cli_ctx.render_structured(raw_response, "eero.network.forwards.list/v1")
             else:
                 if not forwards:
@@ -151,8 +147,8 @@ def forwards_show(ctx: click.Context, forward_id: str) -> None:
                 console.print(f"[red]Port forward '{forward_id}' not found[/red]")
                 sys.exit(ExitCode.NOT_FOUND)
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(target, "eero.network.forwards.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(target, "eero.network.forwards.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(target, "eero.network.forwards.show/v1")
             else:

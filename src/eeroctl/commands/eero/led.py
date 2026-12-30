@@ -69,8 +69,8 @@ def led_show(ctx: click.Context, eero_identifier: str) -> None:
 
             led_data = extract_data(raw_led) if isinstance(raw_led, dict) else {}
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(led_data, "eero.eero.led.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(led_data, "eero.eero.led.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(led_data, "eero.eero.led.show/v1")
             else:

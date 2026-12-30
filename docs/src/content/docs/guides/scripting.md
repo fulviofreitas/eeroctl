@@ -25,7 +25,7 @@ export EEROCTL_OUTPUT=json
 
 ## Read the JSON envelope
 
-JSON and YAML output use the same envelope. A few commands implement only `json`, so prefer it in scripts; see [Output formats](/reference/output-formats/#json-and-yaml).
+JSON and YAML output use the same envelope. See [Output formats](/reference/output-formats/#json-and-yaml).
 
 The envelope looks like this:
 

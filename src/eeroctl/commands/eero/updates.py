@@ -53,8 +53,8 @@ def updates_show(ctx: click.Context) -> None:
 
             updates = extract_data(raw_updates) if isinstance(raw_updates, dict) else {}
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(updates, "eero.eero.updates.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(updates, "eero.eero.updates.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(updates, "eero.eero.updates.show/v1")
             else:

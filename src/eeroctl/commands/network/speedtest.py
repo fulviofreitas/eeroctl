@@ -47,7 +47,6 @@ def speedtest_run(ctx: click.Context) -> None:
     """Run a new speed test."""
     cli_ctx = get_cli_context(ctx)
     console = cli_ctx.console
-    renderer = cli_ctx.renderer
     spec = get_write_spec("network speedtest run")
     cli_ctx.active_write_spec = spec
 
@@ -71,8 +70,9 @@ def speedtest_run(ctx: click.Context) -> None:
             # the test runs asynchronously; there is nothing to unwrap here.
             result = extract_data(raw_result) if isinstance(raw_result, dict) else {}
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(result or {}, "eero.network.speedtest.run/v1")
+            # `text` keeps the message below: there is no data to print.
+            if cli_ctx.is_json_output() or cli_ctx.is_yaml_output():
+                cli_ctx.render_structured(result or {}, "eero.network.speedtest.run/v1")
             else:
                 console.print(
                     "[bold green]Speed test started; results in ~1 min via "
@@ -106,7 +106,7 @@ def speedtest_show(ctx: click.Context) -> None:
                     console.print("[yellow]No speed test results available[/yellow]")
                 return
 
-            if cli_ctx.is_json_output() or cli_ctx.is_yaml_output():
+            if cli_ctx.is_structured_output():
                 cli_ctx.render_structured(speed_test, "eero.network.speedtest.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(speed_test, "eero.network.speedtest.show/v1")

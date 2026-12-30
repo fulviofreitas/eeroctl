@@ -112,11 +112,7 @@ def dhcp_reservations(ctx: click.Context) -> None:
             if isinstance(reservations, dict):
                 reservations = reservations.get("reservations", [])
 
-            if (
-                cli_ctx.is_json_output()
-                or cli_ctx.is_yaml_output()
-                or (not reservations and cli_ctx.is_structured_output())
-            ):
+            if cli_ctx.is_structured_output():
                 cli_ctx.render_structured(reservations or [], "eero.network.dhcp.reservations/v1")
             else:
                 if not reservations:
@@ -148,7 +144,6 @@ def dhcp_leases(ctx: click.Context) -> None:
     """List current DHCP leases."""
     cli_ctx = get_cli_context(ctx)
     console = cli_ctx.console
-    renderer = cli_ctx.renderer
 
     async def run_cmd() -> None:
         async def get_leases(client: EeroClient) -> None:
@@ -159,7 +154,7 @@ def dhcp_leases(ctx: click.Context) -> None:
             devices = extract_devices(raw_devices)
             normalized = [normalize_device(d) for d in devices]
 
-            if cli_ctx.is_json_output():
+            if cli_ctx.is_structured_output():
                 data = [
                     {
                         "ip": d.get("ip") or d.get("ipv4"),
@@ -170,7 +165,7 @@ def dhcp_leases(ctx: click.Context) -> None:
                     for d in normalized
                     if d.get("ip") or d.get("ipv4")
                 ]
-                renderer.render_json(data, "eero.network.dhcp.leases/v1")
+                cli_ctx.render_structured(data, "eero.network.dhcp.leases/v1")
             else:
                 table = Table(title="DHCP Leases")
                 table.add_column("IP", style="green")

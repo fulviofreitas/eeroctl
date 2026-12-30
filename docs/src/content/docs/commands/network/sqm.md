@@ -84,8 +84,7 @@ SQM value (eeroctl never guesses "off"). In JSON the value is `enabled`: `true`,
 `null`.
 
 This command has no local options; put `--network-id` or `--output` before the command path.
-It recognizes `json` and `list`; any other format, including `yaml` and `text`, shows the default
-panel.
+`json` and `yaml` print the envelope, and `list` and `text` print key/value lines.
 
 ```console title="Synopsis"
 eero network sqm show [OPTIONS]
@@ -98,9 +97,8 @@ eero --output json network sqm show
 
 ## Output formats
 
-`eero network sqm show` honors the global `--output json` (envelope with `schema`
-`eero.network.sqm.show/v1` and `data` `{"enabled": ...}`) and `--output list`; other formats show
-the panel. `sqm enable` and `sqm disable` ignore `--output` and print their status messages to
+`eero network sqm show` honors every value of the global `--output` option. The envelope has `schema`
+`eero.network.sqm.show/v1` and `data` `{"enabled": ...}`. `sqm enable` and `sqm disable` ignore `--output` and print their status messages to
 stderr. See [Output formats](/reference/output-formats/).
 
 ## Exit codes

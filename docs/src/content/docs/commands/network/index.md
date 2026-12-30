@@ -191,9 +191,9 @@ Shows whether Eero Plus is active on the network and, when the API returns them,
 expiry date. The subscription counts as active when the API reports it active or reports an
 active subscription.
 
-Only `--output json` changes the output: it prints the API's premium data plus an `is_active`
-field, with any passwords, tokens, and secrets in it masked. Every other format, including `yaml`, `list`, and `text`,
-prints the `Premium Status` panel.
+The default output is a `Premium Status` panel, which `list` also prints. `--output json`, `yaml`, and
+`text` print the API's premium data plus an `is_active` field, with any passwords, tokens, and
+secrets in it masked.
 
 ```console title="Synopsis"
 eero network premium [OPTIONS]
@@ -382,8 +382,8 @@ identifiers in `json` and `yaml`:
 
 Partial support:
 
-- `eero network premium` honors only `json` (`eero.network.premium/v1`); every other format prints
-  the table panel.
+- `eero network premium` honors `json`, `yaml` (`schema` `eero.network.premium/v1`), and `text`; `list`
+  prints the table panel.
 - `eero network routing` honors every format (`schema` `eero.network.routing.show/v1`). It has no
   local `--output`, so pass the global option before the command path.
 

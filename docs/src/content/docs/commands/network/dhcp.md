@@ -86,8 +86,8 @@ eero network dhcp connection-mode set NAT --network-id YOUR-NETWORK-ID
 
 Lists the devices that currently hold an IP address on the network, built from the device list:
 IP address, MAC address, hostname, and name. Devices without an IP address are left out. The
-default output is a `DHCP Leases` table. `--output json` prints the same fields as a list in the
-standard envelope; every other format prints the table.
+default output is a `DHCP Leases` table. `--output json` and `yaml` print the same fields as a list
+in the standard envelope, and `text` prints them as `key: value` lines. `list` prints the table.
 
 This command has no local options. To choose the network or output format, put the global options
 before the command path.
@@ -243,8 +243,8 @@ eero network dhcp reservation update YOUR-RESERVATION-ID --config-json '{"ip": "
 Lists the DHCP reservations on the network. The default output is a `DHCP Reservations` table with
 the columns MAC, IP, and Description; if there are none, it prints `No DHCP reservations configured`
 and exits with code 0. `--output json` and `yaml` print the reservations in the standard envelope,
-with an empty `data` list if there are none. With no reservations, `text` prints nothing. Otherwise,
-every other format prints the table.
+with an empty `data` list if there are none. `text` prints them as `key: value` lines, or nothing if
+there are none. `list` prints the table.
 
 This command has no local options. To choose the network or output format, put the global options
 before the command path.
@@ -322,9 +322,8 @@ eero network dhcp show --output yaml
 ## Output formats
 
 `eero network dhcp show` honors `--output` (`table`, `list`, `json`, `yaml`, `text`).
-`eero network dhcp reservations` honors `json` and `yaml`, and `eero network dhcp leases` honors
-only `json`, both through the global option before the command path; every other format prints the
-table. The exception is an empty `reservations` result, where `text` prints nothing.
+`eero network dhcp reservations` and `eero network dhcp leases` honor `json`, `yaml`, and `text`
+through the global option before the command path; `list` prints the table.
 
 | Command | `schema` |
 |---|---|

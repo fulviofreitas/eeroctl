@@ -806,11 +806,7 @@ def apps_list(
 
             apps_data = {"profile": target.get("name"), "blocked_apps": apps}
 
-            if (
-                cli_ctx.is_json_output()
-                or cli_ctx.is_yaml_output()
-                or (not apps and cli_ctx.is_structured_output())
-            ):
+            if cli_ctx.is_structured_output():
                 cli_ctx.render_structured(apps_data, "eero.profile.apps.list/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(apps_data, "eero.profile.apps.list/v1")
@@ -1035,8 +1031,8 @@ def schedule_show(
             with cli_ctx.status("Getting schedule..."):
                 schedules = await _read_schedules(client, cli_ctx, target["id"])
 
-            if cli_ctx.is_json_output():
-                renderer.render_json({"schedules": schedules}, "eero.profile.schedule.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured({"schedules": schedules}, "eero.profile.schedule.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text({"schedules": schedules}, "eero.profile.schedule.show/v1")
             else:

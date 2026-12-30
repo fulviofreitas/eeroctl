@@ -192,9 +192,8 @@ eero eero led on YOUR-EERO-ID
 ### `eero eero led show`
 
 Shows whether a node's status LED is on and its brightness in percent. This command has no local
-`--output` option. With the global `--output json`, it prints the LED data in the standard
-envelope; with `--output list`, it prints `key: value` lines. Every other format, including
-`yaml` and `text`, shows the table panel.
+`--output` option. With the global `--output json` or `yaml`, it prints the LED data in the standard
+envelope; with `list` or `text`, it prints `key: value` lines.
 
 ```console title="Synopsis"
 eero eero led show [OPTIONS] EERO_IDENTIFIER
@@ -393,9 +392,8 @@ eero eero nightlight schedule "Hallway" --schedule-json '{"enabled": true, "on":
 Shows an eero Beacon's nightlight settings: whether it's on, its brightness, and, when a schedule
 is active, the on and off times. On a node without a nightlight, it prints
 `Nightlight is only available on Eero Beacon devices` and exits with code 12. This command has no
-local `--output` option. With the global `--output json`, it prints the settings in the standard
-envelope; with `--output list`, it prints `key: value` lines. Every other format, including
-`yaml` and `text`, shows the table panel.
+local `--output` option. With the global `--output json` or `yaml`, it prints the settings in the
+standard envelope; with `list` or `text`, it prints `key: value` lines.
 
 ```console title="Synopsis"
 eero eero nightlight show [OPTIONS] EERO_IDENTIFIER
@@ -688,9 +686,8 @@ eero eero updates hour set 3
 
 Shows the network's firmware update status: whether an update is available, the target firmware
 version, and the preferred update hour when one is set. This command has no local `--output`
-option. With the global `--output json`, it prints the update data in the standard envelope; with
-`--output list`, it prints `key: value` lines. Every other format, including `yaml` and `text`,
-shows the table panel.
+option. With the global `--output json` or `yaml`, it prints the update data in the standard
+envelope; with `list` or `text`, it prints `key: value` lines.
 
 ```console title="Synopsis"
 eero eero updates show [OPTIONS]
@@ -717,10 +714,9 @@ either before the command path or after the command name:
 and `text`, values under sensitive-looking keys are replaced with `<redacted>`, while `json` and
 `yaml` output the full payload.
 
-These commands have no local `--output` option and honor only `json` and `list` from the global
-one; `table`, `yaml`, and `text` all show the table panel:
+These commands have no local `--output` option, and honor every format from the global one:
 
-| Command | `schema` (JSON only) |
+| Command | `schema` |
 |---|---|
 | `eero eero led show` | `eero.eero.led.show/v1` |
 | `eero eero nightlight show` | `eero.eero.nightlight.show/v1` |
