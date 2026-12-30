@@ -107,7 +107,7 @@ In `list` and `text` output, an empty result can print nothing, a message such a
 
 To keep secrets off your screen, table, list, and text output from eeroctl's generic renderer replace the values of sensitive keys with `<redacted>`. A key is sensitive when its name contains a word such as `password`, `token`, `secret`, `key`, `cookie`, `session`, `auth`, `credential`, `email`, or `phone`. MAC addresses, serial numbers, and URLs are shown.
 
-These commands mask passwords, tokens, and secrets in every format: `network show`, `network security show`, `network dhcp show`, `network premium`, `network backup access-points list`, and `network subnets show`. In JSON and YAML output, a set value appears as `********` and an unset one as `null`.
+These commands mask passwords, tokens, and secrets in every format: `network show`, `network security show`, `network dhcp show`, `network premium`, `network backup access-points list`, `network subnets show`, and `network thread show` (including Thread keys and credentials). In JSON and YAML output, a set value appears as `********` and an unset one as `null`.
 
 Commands that set a password reject the value `********` and exit with code 2, so that saved output can't set the placeholder as a password.
 

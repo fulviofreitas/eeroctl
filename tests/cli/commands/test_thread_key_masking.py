@@ -1,0 +1,60 @@
+"""`network thread show` must never print Thread keys or credentials."""
+
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from click.testing import CliRunner
+
+from eeroctl.const import MASKED_VALUE
+from eeroctl.formatting.generic import mask_secrets
+from eeroctl.main import cli
+
+SECRET_FIELDS = [
+    "network_key",
+    "master_key",
+    "pskc",
+    "commissioning_credential",
+    "active_operational_dataset",
+    "active_dataset_tlvs",
+]
+RESPONSE = {
+    "meta": {"code": 200},
+    "data": {
+        **{name: f"SENTINEL-{name}" for name in SECRET_FIELDS},
+        "nested": {"network_key": "SENTINEL-nested"},
+        "pending_operational_dataset": None,
+        "name": "HomeThread",
+        "channel": 15,
+        "enable_credential_syncing": True,
+    },
+}
+
+
+@pytest.mark.parametrize("fmt", ["table", "list", "json", "yaml", "text"])
+def test_thread_show_masks_keys(fmt: str):
+    client = MagicMock()
+    client.get_thread = AsyncMock(return_value=RESPONSE)
+
+    async def run_with_client(func):
+        await func(client)
+
+    with patch("eeroctl.commands.network.advanced.run_with_client", run_with_client):
+        result = CliRunner().invoke(
+            cli, ["--no-color", "--network-id", "1", "--output", fmt, "network", "thread", "show"]
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "SENTINEL" not in result.output
+    assert result.stdout.count(MASKED_VALUE) == len(SECRET_FIELDS) + 1
+    assert "HomeThread" in result.stdout
+    assert "15" in result.stdout
+
+
+def test_thread_keys_are_masked_in_other_payloads():
+    masked = mask_secrets({"thread": {"network_key": "s", "channel": 15}, "key": "not-a-secret"})
+    assert masked == {"thread": {"network_key": MASKED_VALUE, "channel": 15}, "key": "not-a-secret"}
+
+
+def test_flags_are_not_masked():
+    data = {"enable_credential_syncing": True, "network_key_present": True}
+    assert mask_secrets(data) == data

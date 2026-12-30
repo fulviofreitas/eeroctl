@@ -33,7 +33,7 @@ rather than calling `render_generic` directly from `commands/`, so the
 schema string lives in exactly one place per command.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from ..const import GENERIC_RENDER_SENSITIVE_KEY_PATTERNS, MASKED_VALUE
 from ..context import EeroCliContext
@@ -51,16 +51,26 @@ _SECRET_KEY_NAMES = (
     "preshared_key",
     "token",
     "secret",
+    # Thread credentials; the operational dataset embeds the network key.
+    "network_key",
+    "master_key",
+    "pskc",
+    "commissioning_credential",
+    "operational_dataset",
 )
 
+# The Thread response is undocumented and mostly key material, so its fields
+# are matched more broadly than in other payloads.
+THREAD_SECRET_KEY_NAMES = ("key", "credential", "credentials", "dataset", "tlvs")
 
-def _is_secret_key(key: Any) -> bool:
+
+def _is_secret_key(key: Any, extra_names: Tuple[str, ...] = ()) -> bool:
     """Whether *key* names a password, token, or secret."""
     name = str(key).lower().replace("-", "_")
-    return any(name == s or name.endswith(f"_{s}") for s in _SECRET_KEY_NAMES)
+    return any(name == s or name.endswith(f"_{s}") for s in _SECRET_KEY_NAMES + extra_names)
 
 
-def mask_secrets(data: Any) -> Any:
+def mask_secrets(data: Any, extra_names: Tuple[str, ...] = ()) -> Any:
     """Recursively mask passwords, tokens, and secrets, for output in any format.
 
     Unlike `redact_sensitive`, this matches key names narrowly and only
@@ -71,23 +81,24 @@ def mask_secrets(data: Any) -> Any:
 
     Args:
         data: The payload to mask (typically a dict, any JSON-ish shape).
+        extra_names: Key names to mask in addition to `_SECRET_KEY_NAMES`.
 
     Returns:
         A masked copy; *data* itself is never mutated.
     """
     if isinstance(data, list):
-        return [mask_secrets(item) for item in data]
+        return [mask_secrets(item, extra_names) for item in data]
     if not isinstance(data, dict):
         return data
 
     masked: Dict[Any, Any] = {}
     for key, value in data.items():
         if key == "resources" and isinstance(value, dict):
-            masked[key] = {k: mask_secrets(v) for k, v in value.items()}
-        elif _is_secret_key(key) and (value is None or isinstance(value, str)):
+            masked[key] = {k: mask_secrets(v, extra_names) for k, v in value.items()}
+        elif _is_secret_key(key, extra_names) and (value is None or isinstance(value, str)):
             masked[key] = MASKED_VALUE if value else None
         else:
-            masked[key] = mask_secrets(value)
+            masked[key] = mask_secrets(value, extra_names)
     return masked
 
 
