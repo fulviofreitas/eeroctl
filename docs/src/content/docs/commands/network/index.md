@@ -192,8 +192,9 @@ expiry date. The subscription counts as active when the API reports it active or
 active subscription.
 
 The default output is a `Premium Status` panel, which `list` also prints. `--output json`, `yaml`, and
-`text` print the API's premium data plus an `is_active` field, with any passwords, tokens, and
-secrets in it masked.
+`text` print the API's response, which is the full network record, plus an `is_active` field. Any
+passwords, tokens, and secrets in it are masked, and `text` also redacts other sensitive-looking
+values, such as email addresses.
 
 ```console title="Synopsis"
 eero network premium [OPTIONS]

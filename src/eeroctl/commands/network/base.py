@@ -23,7 +23,7 @@ from rich.table import Table
 
 from ...context import ensure_cli_context, get_cli_context
 from ...exit_codes import ExitCode
-from ...formatting.generic import mask_secrets
+from ...formatting.generic import mask_secrets, redact_sensitive
 from ...options import apply_options, force_option, network_option, output_option
 from ...output import OutputFormat
 from ...safety import (
@@ -371,10 +371,12 @@ def network_premium(ctx: click.Context, output: Optional[str], network_id: Optio
                 is_premium = subscription.get("status") == "active"
 
             if cli_ctx.is_structured_output():
-                cli_ctx.render_structured(
-                    mask_secrets({**premium_data, "is_active": is_premium}),
-                    "eero.network.premium/v1",
-                )
+                # The API returns the full network record here, so `text` is
+                # redacted like the generic renderer's (formatting/generic.py).
+                payload = mask_secrets({**premium_data, "is_active": is_premium})
+                if cli_ctx.is_text_output():
+                    payload = redact_sensitive(payload)
+                cli_ctx.render_structured(payload, "eero.network.premium/v1")
             else:
                 status_style = "green" if is_premium else "yellow"
                 status_text = "Active" if is_premium else "Not Active"

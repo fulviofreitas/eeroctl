@@ -96,10 +96,10 @@ def security_show(ctx: click.Context) -> None:
                 # `ddns` may carry a provider username/token (migration plan
                 # §4, `network security show` (extend) row); this bespoke
                 # render_text call bypasses the generic renderer, so redact
-                # extras the same way it would.
-                safe_extras = redact_sensitive(mask_secrets(extras))
+                # the same way it would. `sec_data` is the full network record.
                 renderer.render_text(
-                    {**mask_secrets(sec_data), **safe_extras}, "eero.network.security.show/v1"
+                    redact_sensitive(mask_secrets({**sec_data, **extras})),
+                    "eero.network.security.show/v1",
                 )
             else:
                 table = Table(title="Security Settings")

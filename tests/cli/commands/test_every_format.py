@@ -15,6 +15,15 @@ from eeroctl.main import cli
 LOADERS = {"json": json.loads, "yaml": yaml.safe_load}
 
 
+# `get_premium_status` and `get_security_settings` return the full network record.
+PII = {
+    "owner_email": "PII@example.com",
+    "contact": {"phone": "PII"},
+    "auth_code": "PII",
+    "session_id": "PII",
+}
+
+
 def _ok(data):
     return {"meta": {"code": 200}, "data": data}
 
@@ -38,8 +47,8 @@ RESPONSES = {
     "get_devices": _ok([DEVICE]),
     "get_reservations": _ok([{"mac": "00:00:5e:00:53:01", "ip": "192.0.2.10"}]),
     "get_forwards": _ok([FORWARD]),
-    "get_premium_status": _ok({"active": True, "plan": "plus", "api_token": "SENTINEL"}),
-    "get_security_settings": _ok({"wpa3": True, "password": "SENTINEL"}),
+    "get_premium_status": _ok({"active": True, "plan": "plus", "api_token": "SENTINEL", **PII}),
+    "get_security_settings": _ok({"wpa3": True, "password": "SENTINEL", **PII}),
     "get_network": _ok({"ddns": {"psk": "SENTINEL", "enabled": True}}),
     "get_sqm_settings": _ok({"sqm": True}),
     "get_speed_tests": _ok([{"down": {"value": 940}, "date": "2026-01-01T00:00:00Z"}]),
@@ -99,6 +108,18 @@ def test_text_prints_key_value_lines(module: str, args: list[str]):
     out = _invoke(module, args, "text")
     assert ": " in out
     assert not set("╭│┃┏") & set(out), out
+
+
+@pytest.mark.parametrize("fmt", ["text", "list", "table"])
+@pytest.mark.parametrize(
+    ("module", "args"),
+    [
+        ("network.base", ["network", "premium"]),
+        ("network.security", ["network", "security", "show"]),
+    ],
+)
+def test_human_formats_redact_contact_data(module: str, args: list[str], fmt: str):
+    assert "PII" not in _invoke(module, args, fmt)
 
 
 def test_speedtest_run():
