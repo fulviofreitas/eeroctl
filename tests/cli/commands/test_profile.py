@@ -394,3 +394,49 @@ class TestProfileSchedule:
 
         assert result.exit_code != 0
         assert "Missing argument" in result.output
+
+
+class TestProfileListEmpty:
+    """``profile list`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "profile list",
+            {"get_profiles": []},
+            "eero.profile.list/v1",
+            [],
+        )
+
+
+class TestProfileAppsListEmpty:
+    """``profile apps list Kids`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "profile apps list Kids",
+            {
+                "get_profiles": [{"url": "/2.2/networks/1/profiles/9", "name": "Kids"}],
+                "get_dns_policy_applications": {"applications": []},
+            },
+            "eero.profile.apps.list/v1",
+            {"profile": "Kids", "blocked_apps": []},
+        )
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_populated_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "profile apps list Kids",
+            {
+                "get_profiles": [{"url": "/2.2/networks/1/profiles/9", "name": "Kids"}],
+                "get_dns_policy_applications": {
+                    "applications": [{"id": "tiktok", "blocked": True}]
+                },
+            },
+            "eero.profile.apps.list/v1",
+            {"profile": "Kids", "blocked_apps": ["tiktok"]},
+        )

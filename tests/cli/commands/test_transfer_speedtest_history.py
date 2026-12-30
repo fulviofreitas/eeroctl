@@ -245,3 +245,36 @@ class TestExtractSpeedTestHelpers:
 
     def test_extract_latest_speed_test_returns_none_when_empty(self):
         assert extract_latest_speed_test(EMPTY_LIST_RESPONSE) is None
+
+
+class TestSpeedtestShowEmpty:
+    """``network speedtest show`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network speedtest show",
+            {"get_speed_tests": []},
+            "eero.network.speedtest.show/v1",
+            None,
+        )
+
+    def test_empty_result_prints_nothing_in_text(self, runner: CliRunner):
+        mock_client = _mock_client(get_speed_tests=[])
+
+        with patch("eeroctl.utils.EeroClient", return_value=mock_client):
+            result = runner.invoke(cli, ["--output", "text", "network", "speedtest", "show"])
+
+        assert result.exit_code == 0
+        assert result.stdout == ""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_populated_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network speedtest show",
+            {"get_speed_tests": [{"down": {"value": 250}, "date": "2026-09-20T00:00:00Z"}]},
+            "eero.network.speedtest.show/v1",
+            {"down": {"value": 250}, "date": "2026-09-20T00:00:00Z"},
+        )

@@ -41,13 +41,13 @@ output format. You need to run [`eero auth login`](#eero-auth-login) again after
 session on the Eero API as well, run [`eero auth logout`](#eero-auth-logout) first.
 
 Before deleting, it asks `This will clear all authentication data. Continue?` (default: no). If you
-answer no, it prints `Cancelled` and exits with code 0. Under `--non-interactive` without the local
+answer no, it prints `Error: Cancelled` and exits with code 8. Under `--non-interactive` without
 `--force`, it prints `Error: Clearing auth data requires confirmation. Use --force in
 non-interactive mode.` and exits with code 8. On success it prints `Authentication data cleared`.
 
-:::caution
-Only the command's own `--force`/`-f` skips this prompt. The global `--force`/`-y`/`--yes` (and
-`EEROCTL_FORCE`) has no effect on `eero auth clear`.
+:::note
+The command's own `--force`/`-f`, the global `--force`/`-y`/`--yes`, and `EEROCTL_FORCE` all skip
+this prompt.
 :::
 
 ```console title="Synopsis"
@@ -68,7 +68,7 @@ eero --non-interactive auth clear --force
 Signs in to your Eero account interactively. The command prompts for `Email or phone number`, asks
 the Eero API to send a verification code there, and then prompts for the code. You get three
 attempts; after each wrong code except the last, it offers to resend the code. After the third
-wrong code it prints `Too many failed attempts` and exits with code 0. After a successful
+wrong code it prints `Too many failed attempts`, exits with code 3, and saves no preferences. After a successful
 sign-in it prints `Login successful!` and saves the first network on the account as your preferred
 network, so later commands don't need `--network-id`.
 
@@ -108,13 +108,17 @@ eero auth login --no-keyring
 
 ### `eero auth logout`
 
-Ends the current session through the Eero API. If no session is stored, it prints
-`Not logged in` and exits with code 0. On success it prints `Logged out successfully`; if the API
-returns an empty response it prints `Failed to logout` (still exit code 0), and if the API reports
-an error it exits with code 1. The command
-also deletes the plaintext credential backup kept from versions before eero-api 8, if one exists,
-whether or not a session was active. Your preferences in `config.json` are kept; to remove those
-too, use [`eero auth clear`](#eero-auth-clear).
+Ends the current session through the Eero API and removes the stored session token. If no session
+is stored, it prints `Not logged in` and exits with code 0.
+
+It prints `Logged out successfully` and exits with code 0 even when the API rejects the request or
+can't be reached: eero-api logs the failure and clears the local credentials anyway. In that case
+the session might still be valid on Eero's side. If the API rate-limits the request, the command
+prints `Error: …`, exits with code 1, and keeps the stored token.
+
+The command also deletes the plaintext credential backup kept from versions before eero-api 8, if
+one exists, whether or not a session was active. Your preferences in `config.json` are kept; to
+remove those too, use [`eero auth clear`](#eero-auth-clear).
 
 ```console title="Synopsis"
 eero auth logout [OPTIONS]
@@ -197,10 +201,10 @@ status messages. See [Output formats](/reference/output-formats/).
 
 | Code | Meaning | Commands on this page |
 |---|---|---|
-| `0` | Success, including "already authenticated", `Not logged in`, and a canceled `clear` | All |
-| `1` | Unexpected error, or the API reported an error while signing out or signing in | `login`, `logout`, `status` |
+| `0` | Success, including "already authenticated" and `Not logged in` | All |
+| `1` | Unexpected error, a rate limit while signing out, or the API reported an error while signing in | `login`, `logout`, `status` |
 | `2` | Invalid usage: `EEROCTL_SESSION_TOKEN` is set (`login`, `logout`, `clear`), a malformed `EEROCTL_SESSION_TOKEN` or invalid client option (`status`, `logout`, `clear`), `--offline` with `--check`, or a Click usage error | All |
-| `3` | Sign-in failed: the verification code couldn't be requested or the API rejected the sign-in (`login`); not authenticated or invalid session with `--check` (`status`) | `login`, `status` |
-| `8` | `--non-interactive` without `--force` | `clear` |
+| `3` | Sign-in failed: three wrong verification codes, the code couldn't be requested, or the API rejected the sign-in (`login`); not authenticated or invalid session with `--check` (`status`) | `login`, `status` |
+| `8` | Confirmation declined, or `--non-interactive` without `--force` | `clear` |
 
 See [Exit codes](/reference/exit-codes/) for the full list.

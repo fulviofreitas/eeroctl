@@ -217,7 +217,8 @@ the node's name or, if it has none, its location label.
 
 With `--output list`, each node is one line of fixed-width columns in the same order as the table.
 With `json` or `yaml`, the data is a list of normalized node records. If the network has no eeros,
-the command prints `No Eero devices found` and exits with code 0, in every output format.
+table output prints `No Eero devices found`, `json` and `yaml` print the envelope with an empty
+`data` list, and `list` and `text` print nothing. All exit with code 0.
 
 ```console title="Synopsis"
 eero eero list [OPTIONS]
@@ -638,11 +639,13 @@ Update applied.
 
 ### `eero eero updates check`
 
-Reports whether a firmware update is available for the network. It prints
-`Update available: ...` with the target firmware version, or `No updates available`. The command
-always exits with code 0 when the API call succeeds, whether or not an update is available, and it
-ignores `--output`: the result is always this one line. For structured data, use
-[`updates show`](#eero-eero-updates-show) with `--output json`.
+Reports whether a firmware update is available for the network. In `table` and `list` output it
+prints `Update available: ...` with the target firmware version, or `No updates available`. The
+command exits with code 0 when the API call succeeds, whether or not an update is available.
+
+With the global `--output json`, `yaml`, or `text`, it prints `has_update` (boolean) and
+`target_firmware` (`null` when there's no update, or when the API doesn't send a version). JSON and
+YAML use the schema `eero.eero.updates.check/v1`.
 
 ```console title="Synopsis"
 eero eero updates check [OPTIONS]
@@ -650,6 +653,7 @@ eero eero updates check [OPTIONS]
 
 ```bash
 eero eero updates check
+eero --output json eero updates check
 ```
 
 ### `eero eero updates hour set`
@@ -722,7 +726,7 @@ one; `table`, `yaml`, and `text` all show the table panel:
 | `eero eero nightlight show` | `eero.eero.nightlight.show/v1` |
 | `eero eero updates show` | `eero.eero.updates.show/v1` |
 
-`eero eero updates check` and every write command on this page ignore `--output` and print
+Every write command on this page ignores `--output` and prints
 status messages only. See [Output formats](/reference/output-formats/).
 
 ## Exit codes

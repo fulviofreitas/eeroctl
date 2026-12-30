@@ -25,7 +25,9 @@ export EEROCTL_OUTPUT=json
 
 ## Read the JSON envelope
 
-JSON and YAML output use the same envelope:
+JSON and YAML output use the same envelope. A few commands implement only `json`, so prefer it in scripts; see [Output formats](/reference/output-formats/#json-and-yaml).
+
+The envelope looks like this:
 
 ```json
 {
@@ -83,8 +85,8 @@ out=$(eero -o json network list)
 jq -e '.schema == "eero.network.list/v1"' <<<"$out" > /dev/null || exit 1
 ```
 
-:::caution[Empty results aren't always JSON]
-When a list is empty, some commands print a plain message such as `No devices found` or `No networks found` instead of an envelope. Before you parse stdout, check that it's JSON, or treat a `jq` parse failure as "no results".
+:::note[Empty results]
+In `json`, and in `yaml` where the command supports it, a read with no results still prints the envelope, with empty or `null` `data`. For example, `eero -o json device list` returns `"data": []`.
 :::
 
 ## Use exit codes
@@ -120,7 +122,7 @@ case $status in
 esac
 ```
 
-Error messages go to stderr as plain text, in every output format; errors aren't wrapped in a JSON envelope. (The one exception is `eero network members invites`, which prints `{"error": "not_permitted", ...}` as its data and exits with code 4.) On failure, stdout is usually empty, so don't parse it; read the exit code.
+Error messages go to stderr as plain text, in every output format; errors aren't wrapped in a JSON envelope. (The one exception is `eero network members invites`, which prints `{"error": "not_permitted", ...}` as its data and exits with code 4.) On failure, stdout is usually empty, so don't parse it; read the exit code. `eero troubleshoot doctor` is different: it prints its results and then exits with code 1 if a check failed.
 
 To check the session before a batch of commands, use `eero auth status --check`, which exits with code 3 if the session is missing or rejected.
 

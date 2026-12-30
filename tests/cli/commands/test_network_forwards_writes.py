@@ -196,3 +196,27 @@ class TestForwardsDelete:
 
         assert result.exit_code == ExitCode.SAFETY_RAIL
         mock_client.delete_forward.assert_not_called()
+
+
+class TestForwardsListEmpty:
+    """``network forwards list`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network forwards list",
+            {"get_forwards": []},
+            "eero.network.forwards.list/v1",
+            {"meta": {"code": 200}, "data": []},
+        )
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_populated_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network forwards list",
+            {"get_forwards": [{"id": "1", "name": "SSH"}]},
+            "eero.network.forwards.list/v1",
+            {"meta": {"code": 200}, "data": [{"id": "1", "name": "SSH"}]},
+        )

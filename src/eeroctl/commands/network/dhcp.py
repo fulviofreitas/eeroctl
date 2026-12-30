@@ -98,7 +98,6 @@ def dhcp_reservations(ctx: click.Context) -> None:
     """List DHCP reservations."""
     cli_ctx = get_cli_context(ctx)
     console = cli_ctx.console
-    renderer = cli_ctx.renderer
 
     async def run_cmd() -> None:
         async def get_reservations(client: EeroClient) -> None:
@@ -113,8 +112,12 @@ def dhcp_reservations(ctx: click.Context) -> None:
             if isinstance(reservations, dict):
                 reservations = reservations.get("reservations", [])
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(reservations, "eero.network.dhcp.reservations/v1")
+            if (
+                cli_ctx.is_json_output()
+                or cli_ctx.is_yaml_output()
+                or (not reservations and cli_ctx.is_structured_output())
+            ):
+                cli_ctx.render_structured(reservations or [], "eero.network.dhcp.reservations/v1")
             else:
                 if not reservations:
                     console.print("[yellow]No DHCP reservations configured[/yellow]")

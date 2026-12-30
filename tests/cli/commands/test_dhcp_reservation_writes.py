@@ -340,3 +340,27 @@ class TestDhcpReservationsList:
 
         assert result.exit_code == 0
         assert "legacy-host" in result.output
+
+
+class TestDhcpReservationsListEmpty:
+    """``network dhcp reservations`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network dhcp reservations",
+            {"get_reservations": []},
+            "eero.network.dhcp.reservations/v1",
+            [],
+        )
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_populated_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network dhcp reservations",
+            {"get_reservations": [{"mac": "00:00:5e:00:53:01", "ip": "192.0.2.10"}]},
+            "eero.network.dhcp.reservations/v1",
+            [{"mac": "00:00:5e:00:53:01", "ip": "192.0.2.10"}],
+        )

@@ -301,7 +301,8 @@ def profile_list(ctx: click.Context, output: Optional[str], network_id: Optional
             profiles = extract_profiles(raw_response)
             normalized = [normalize_profile(p) for p in profiles]
 
-            if not normalized:
+            # Other formats render the empty result below.
+            if not normalized and cli_ctx.output_format == OutputFormat.TABLE:
                 console.print("[yellow]No profiles found[/yellow]")
                 return
 
@@ -805,8 +806,12 @@ def apps_list(
 
             apps_data = {"profile": target.get("name"), "blocked_apps": apps}
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(apps_data, "eero.profile.apps.list/v1")
+            if (
+                cli_ctx.is_json_output()
+                or cli_ctx.is_yaml_output()
+                or (not apps and cli_ctx.is_structured_output())
+            ):
+                cli_ctx.render_structured(apps_data, "eero.profile.apps.list/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(apps_data, "eero.profile.apps.list/v1")
             else:

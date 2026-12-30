@@ -100,11 +100,14 @@ def speedtest_show(ctx: click.Context) -> None:
             speed_test = extract_latest_speed_test(raw_history)
 
             if not speed_test:
-                console.print("[yellow]No speed test results available[/yellow]")
+                if cli_ctx.is_structured_output():
+                    cli_ctx.render_structured(None, "eero.network.speedtest.show/v1")
+                elif not cli_ctx.is_list_output():
+                    console.print("[yellow]No speed test results available[/yellow]")
                 return
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(speed_test, "eero.network.speedtest.show/v1")
+            if cli_ctx.is_json_output() or cli_ctx.is_yaml_output():
+                cli_ctx.render_structured(speed_test, "eero.network.speedtest.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(speed_test, "eero.network.speedtest.show/v1")
             else:

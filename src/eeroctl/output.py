@@ -252,6 +252,8 @@ class OutputRenderer:
             schema: Schema identifier (used for title)
             meta: Optional metadata (ignored in text output)
         """
+        if data is None:
+            return
         if isinstance(data, dict):
             self._render_text_dict(data)
         elif isinstance(data, list):
@@ -545,7 +547,6 @@ class OutputManager:
     def _render_text(self, data: Union[Dict, List], schema: str = "") -> None:
         """Render as plain text key-value pairs."""
         if not data:
-            self.console.print("No data to display.", highlight=False)
             return
 
         if isinstance(data, dict):
@@ -695,7 +696,6 @@ class OutputManager:
     def _render_list(self, data: Union[Dict, List], schema: str = "") -> None:
         """Render as one-item-per-line list."""
         if not data:
-            self.console.print("[yellow]No data to display.[/yellow]")
             return
 
         # Handle single dict

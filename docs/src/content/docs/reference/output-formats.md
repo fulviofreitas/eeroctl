@@ -36,7 +36,7 @@ JSON and YAML output wrap the command's result in the same envelope:
 | Field | Type | Description |
 | --- | --- | --- |
 | `schema` | String | Identifies the shape of `data`. See [Schema IDs](#schema-ids). |
-| `data` | Object or list | The result. An object for one item, a list for several. |
+| `data` | Object, list, or `null` | The result. An object for one item, a list for several. |
 | `meta.timestamp` | String | When the output was produced, in ISO 8601 UTC with a `Z` suffix and microseconds. |
 | `meta.network_id` | String or null | The network the command acted on: `--network-id`, `EEROCTL_NETWORK_ID`, or the preferred network. `null` if none is set. |
 | `meta.warnings` | List of strings | Notes about the command's writes. Empty when there's nothing to report. See [Warnings](#warnings). |
@@ -98,7 +98,18 @@ The data rendered as `Key: value` lines:
 
 ### json and yaml
 
-The envelope, pretty-printed. JSON uses two-space indentation. YAML keeps the key order of the envelope.
+The envelope, pretty-printed. JSON uses two-space indentation. YAML keeps the key order of the envelope. A read with no results still prints the envelope, usually with empty or `null` `data`. Some commands keep the empty list further down: for example, `eero network forwards list` in `data.data`, and `eero profile apps list` in `data.blocked_apps`.
+
+Some `show` commands, and `eero network dhcp leases`, implement only `json`. With `yaml` they print the table view, not an envelope:
+
+- `eero eero led show`, `eero eero nightlight show`, `eero eero updates show`
+- `eero network backup show`, `eero network backup status`, `eero network dhcp leases`, `eero network forwards show`, `eero network premium`, `eero network routing`, `eero network security show`, `eero network sqm show`, `eero network support show`, `eero network thread show`
+- `eero network speedtest run`
+- `eero profile schedule show`
+
+Use `json` for these.
+
+In `list` and `text` output, an empty result can print nothing, a message such as `No port forwards configured`, or the empty fields, depending on the command. Don't rely on empty output to detect an empty result; use `json` and check the list in `data`.
 
 ## Redaction
 
@@ -126,7 +137,7 @@ Errors are printed on stderr as plain text, in every format. eeroctl doesn't wra
 Exceptions to be aware of:
 
 - Some lookups print `… not found` on stdout, with exit code 5.
-- Some commands print a plain message such as `No devices found` on stdout, with exit code 0, when the list is empty.
+- `eero troubleshoot doctor` prints its results on stdout and exits with code 1 when `overall` is `fail`.
 - `eero troubleshoot ping` and `eero troubleshoot trace` print a note on stdout before the data.
 - `eero network members invites` prints `{"error": "not_permitted", "message": "Not permitted for this account."}` as its `data`, with exit code 4.
 

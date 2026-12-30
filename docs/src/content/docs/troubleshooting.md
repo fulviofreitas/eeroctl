@@ -212,11 +212,10 @@ eero --no-color network list
 **Cause:** Something other than the envelope reached jq. Common reasons:
 
 - stderr was merged into stdout, for example with `2>&1` or a cron capture. Prompts, warnings, and notes go to stderr.
-- The list was empty, and the command printed a plain message such as `No devices found`.
 - The item wasn't found, and the command printed `… not found` (exit code 5).
 - The command was `eero troubleshoot ping` or `trace`, which print a note on stdout before the data.
 
-**Fix:** Keep stderr separate (`2>/dev/null` or `2>>eero.log`), check the exit code before parsing, and treat a parse failure on an empty list as "no results".
+**Fix:** Keep stderr separate (`2>/dev/null` or `2>>eero.log`), and check the exit code before parsing.
 
 ### stdout is empty after a write
 

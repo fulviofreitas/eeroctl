@@ -68,8 +68,6 @@ note: confirmation prompts disabled by EEROCTL_FORCE
 With `EEROCTL_FORCE` set, every command that restarts the mesh runs without asking. Don't set it in a shell where you might run a DNS, DHCP, or security command by hand. See [Network settings](/guides/network-settings/#commands-that-restart-the-mesh).
 :::
 
-`eero auth clear` is the exception: it only accepts its own `--force` or `-f` flag and ignores `EEROCTL_FORCE`.
-
 ## Options on subcommands
 
 Click also derives environment variable names for options that belong to a subcommand, by joining the command path: for example, `EEROCTL_NETWORK_LIST_OUTPUT` for `eero network list --output`. These names are long, untested, and change if a command moves. Use the global variables in the table above instead; a command that declares its own `--output`, `--network-id`, or `--force` inherits the global value when you don't pass the flag to it.

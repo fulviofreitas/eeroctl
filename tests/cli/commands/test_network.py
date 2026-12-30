@@ -20,9 +20,12 @@ from eero.exceptions import (
     EeroAPIException,
     EeroAuthenticationException,
     EeroNetworkException,
+    EeroNotFoundException,
     EeroTimeoutException,
+    EeroValidationException,
 )
 
+from eeroctl.exit_codes import ExitCode
 from eeroctl.main import cli
 
 #: SDK failures as eero-api 8 surfaces them: transport errors are mapped to
@@ -398,7 +401,7 @@ class TestNetworkUse:
 
 
 class TestNetworkUseVerification:
-    """``network use`` saves the id first, then verifies it with a best-effort read."""
+    """``network use`` saves the id only after a read has verified it."""
 
     @pytest.fixture
     def runner(self) -> CliRunner:
@@ -413,6 +416,7 @@ class TestNetworkUseVerification:
         """
         monkeypatch.setenv("EEROCTL_CONFIG_DIR", str(tmp_path))
         mock_client.set_preferred_network = MagicMock()
+        (tmp_path / "config.json").write_text('{"preferred_network_id": "old123"}')
         return mock_client
 
     @staticmethod
@@ -437,19 +441,42 @@ class TestNetworkUseVerification:
         assert result.exit_code == 0, result.output
         assert "Preferred network set to 'Home' (abc123)" in self._output(result)
         assert self._saved_id(tmp_path) == "abc123"
+        client.set_preferred_network.assert_called_once_with("abc123")
 
-    @pytest.mark.parametrize("exc", SDK_ERRORS, ids=lambda exc: type(exc).__name__)
-    def test_sdk_failure_keeps_the_id_and_says_it_could_not_verify(
-        self, runner, client, tmp_path, exc
+    @pytest.mark.parametrize(
+        ("exc", "code"),
+        [
+            (EeroNotFoundException("network", "abc123"), ExitCode.NOT_FOUND),
+            (EeroAPIException(404, "missing"), ExitCode.NOT_FOUND),
+            (EeroAuthenticationException("Not authenticated"), ExitCode.AUTH_REQUIRED),
+            (EeroNetworkException("Network error: refused"), ExitCode.NETWORK_ERROR),
+            (EeroTimeoutException("Request timed out"), ExitCode.TIMEOUT),
+            (EeroValidationException("network_id", "bad"), ExitCode.USAGE_ERROR),
+            (EeroAPIException(403, "no"), ExitCode.FORBIDDEN),
+            (EeroAPIException(500, "boom"), ExitCode.GENERIC_ERROR),
+        ],
+        ids=["not-found", "api-404", "auth", "network", "timeout", "validation", "403", "500"],
+    )
+    def test_sdk_failure_exits_with_its_code_and_saves_nothing(
+        self, runner, client, tmp_path, exc, code
     ):
         client.get_network = AsyncMock(side_effect=exc)
 
         result = runner.invoke(cli, ["network", "use", "abc123"])
 
-        assert result.exit_code == 0, result.output
-        assert f"Network ID set to abc123, but could not verify: {exc}" in self._output(result)
-        client.set_preferred_network.assert_called_once_with("abc123")
-        assert self._saved_id(tmp_path) == "abc123"
+        assert result.exit_code == code, result.output
+        assert "Preferred network set to" not in self._output(result)
+        client.set_preferred_network.assert_not_called()
+        assert self._saved_id(tmp_path) == "old123"
+
+    @pytest.mark.parametrize("network_id", ["", "   "], ids=["empty", "spaces"])
+    def test_blank_id_is_a_usage_error(self, runner, client, tmp_path, network_id):
+        result = runner.invoke(cli, ["network", "use", network_id])
+
+        assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+        client.get_network.assert_not_awaited()
+        client.set_preferred_network.assert_not_called()
+        assert self._saved_id(tmp_path) == "old123"
 
     @pytest.mark.parametrize(
         "data",
@@ -478,12 +505,25 @@ class TestNetworkUseVerification:
 
         result = runner.invoke(cli, ["network", "use", "abc123"])
 
-        assert result.exit_code == 0, result.output
+        assert result.exit_code == ExitCode.GENERIC_ERROR, result.output
         output = self._output(result)
-        assert "Network ID set to abc123, but could not verify:" in output
+        assert "Could not verify network abc123:" in output
         assert "object has no attribute" in output
         assert "Preferred network set to" not in output
-        assert self._saved_id(tmp_path) == "abc123"
+        client.set_preferred_network.assert_not_called()
+        assert self._saved_id(tmp_path) == "old123"
+
+    @pytest.mark.parametrize("data", [None, {}, []], ids=["null", "object", "array"])
+    def test_empty_response_is_not_accepted_as_verified(self, runner, client, tmp_path, data):
+        """normalize_network returns {} for an empty `data` instead of raising."""
+        client.get_network = AsyncMock(return_value={"meta": {"code": 200}, "data": data})
+
+        result = runner.invoke(cli, ["network", "use", "abc123"])
+
+        assert result.exit_code == ExitCode.GENERIC_ERROR, result.output
+        assert "Could not verify network abc123" in self._output(result)
+        client.set_preferred_network.assert_not_called()
+        assert self._saved_id(tmp_path) == "old123"
 
     def test_unexpected_error_is_not_swallowed(self, runner, client, tmp_path):
         client.get_network = AsyncMock(side_effect=RuntimeError("session used outside context"))
@@ -492,7 +532,9 @@ class TestNetworkUseVerification:
 
         assert result.exit_code != 0
         assert isinstance(result.exception, RuntimeError)
-        assert "could not verify" not in self._output(result)
+        assert "Could not verify" not in self._output(result)
+        client.set_preferred_network.assert_not_called()
+        assert self._saved_id(tmp_path) == "old123"
 
 
 class TestNetworkRename:
@@ -978,3 +1020,17 @@ class TestNetworkBackup:
 
         assert result.exit_code == 0
         assert "cellular backup" in result.output.lower()
+
+
+class TestNetworkListEmpty:
+    """``network list`` with nothing to report still emits its envelope."""
+
+    @pytest.mark.parametrize("output_format", ["json", "yaml"])
+    def test_empty_result_is_structured(self, check_empty_read, output_format):
+        check_empty_read(
+            output_format,
+            "network list",
+            {"get_networks": []},
+            "eero.network.list/v1",
+            [],
+        )

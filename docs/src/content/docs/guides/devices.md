@@ -20,7 +20,7 @@ eero device list --output json \
 
 Useful JSON fields include `id`, `mac`, `display_name`, `hostname`, `nickname`, `ip`, `connected`, `wireless`, `connection_type`, `paused`, `blocked`, `profile_name`, and `source_location` (the eero the device is connected to).
 
-If the network has no devices, the command prints `No devices found` instead of a table or an envelope.
+If the network has no devices, table output prints `No devices found`, and `json` output has an empty `data` list.
 
 ## Identify a device
 

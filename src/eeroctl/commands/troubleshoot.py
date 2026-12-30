@@ -275,26 +275,30 @@ async def troubleshoot_doctor(
             await _check_eero_plus(client, cli_ctx.network_id),
         ]
 
+    overall = "fail" if any(s == "fail" for _, s, _ in checks) else "pass"
+
     if cli_ctx.is_structured_output():
         data = {
             "checks": [
                 {"name": name, "status": status, "message": msg} for name, status, msg in checks
             ],
-            "overall": "pass" if all(s != "fail" for _, s, _ in checks) else "fail",
+            "overall": overall,
         }
         cli_ctx.render_structured(data, "eero.troubleshoot.doctor/v1")
     else:
         console.print(_build_doctor_table(checks))
 
-        has_failures = any(s == "fail" for _, s, _ in checks)
         has_warnings = any(s == "warn" for _, s, _ in checks)
 
-        if has_failures:
+        if overall == "fail":
             console.print("\n[bold red]⚠ Issues detected. Review the checks above.[/bold red]")
         elif has_warnings:
             console.print("\n[bold yellow]⚠ Some warnings detected.[/bold yellow]")
         else:
             console.print("\n[bold green]✓ All checks passed![/bold green]")
+
+    if overall == "fail":
+        sys.exit(ExitCode.GENERIC_ERROR)
 
 
 async def _check_network_status(client: EeroClient, network_id: Optional[str]) -> DoctorCheck:

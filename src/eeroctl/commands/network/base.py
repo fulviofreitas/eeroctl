@@ -110,7 +110,8 @@ def network_list(ctx: click.Context, output: Optional[str]) -> None:
             # Extract networks from raw response
             networks = extract_networks(raw_response)
 
-            if not networks:
+            # Other formats render the empty result below.
+            if not networks and cli_ctx.output_format == OutputFormat.TABLE:
                 console.print("[yellow]No networks found[/yellow]")
                 return
 
@@ -203,26 +204,39 @@ def network_use(ctx: click.Context, network_id: str) -> None:
     cli_ctx = get_cli_context(ctx)
     console = cli_ctx.console
 
+    # The SDK treats an empty ID as "use the current network", which would
+    # "verify" a different network than the one being saved.
+    if not network_id.strip():
+        cli_ctx.renderer.render_error("NETWORK_ID must not be empty")
+        sys.exit(ExitCode.USAGE_ERROR)
+
     async def run_cmd() -> None:
         async def set_preferred(client: EeroClient) -> None:
-            client.set_preferred_network(network_id)
-            set_preferred_network(network_id)
-
+            # Verify before saving: any failure must leave the old preference.
+            # SDK errors propagate to run_with_client for their exit codes.
             try:
                 with cli_ctx.status(f"Verifying network {network_id}..."):
                     raw_response = await client.get_network(network_id)
                 net = normalize_network(extract_network(raw_response))
-                console.print(
-                    f"[bold green]Preferred network set to '{net.get('name')}' "
-                    f"({network_id})[/bold green]"
+            except AttributeError as e:
+                # extract_network/normalize_network raise it (and only it) when
+                # `data`, or a field they read, is not the JSON type the API
+                # documents (e.g. a string where an object belongs).
+                cli_ctx.renderer.render_error(f"Could not verify network {network_id}: {e}")
+                sys.exit(ExitCode.GENERIC_ERROR)
+            if not net:
+                # normalize_network returns {} for an empty `data`.
+                cli_ctx.renderer.render_error(
+                    f"Could not verify network {network_id}: the API returned no data"
                 )
-            except (EeroException, AttributeError) as e:
-                # AttributeError: extract_network/normalize_network raise it (and
-                # only it) when `data`, or a field they read, is not the JSON
-                # type the API documents (e.g. a string where an object belongs).
-                console.print(
-                    f"[yellow]Network ID set to {network_id}, but could not verify: {e}[/yellow]"
-                )
+                sys.exit(ExitCode.GENERIC_ERROR)
+
+            client.set_preferred_network(network_id)
+            set_preferred_network(network_id)
+            console.print(
+                f"[bold green]Preferred network set to '{net.get('name')}' "
+                f"({network_id})[/bold green]"
+            )
 
         await run_with_client(set_preferred)
 

@@ -122,7 +122,8 @@ def device_list(ctx: click.Context, output: Optional[str], network_id: Optional[
             devices = extract_devices(raw_response)
             normalized = [normalize_device(d) for d in devices]
 
-            if not normalized:
+            # Other formats render the empty result below.
+            if not normalized and cli_ctx.output_format == OutputFormat.TABLE:
                 console.print("[yellow]No devices found[/yellow]")
                 return
 

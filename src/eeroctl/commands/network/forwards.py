@@ -67,7 +67,6 @@ def forwards_list(ctx: click.Context) -> None:
     """List all port forwarding rules."""
     cli_ctx = get_cli_context(ctx)
     console = cli_ctx.console
-    renderer = cli_ctx.renderer
 
     async def run_cmd() -> None:
         async def get_forwards(client: EeroClient) -> None:
@@ -77,8 +76,12 @@ def forwards_list(ctx: click.Context) -> None:
             # Extract forwards list from raw response
             forwards = extract_list(raw_response, "forwards")
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(raw_response, "eero.network.forwards.list/v1")
+            if (
+                cli_ctx.is_json_output()
+                or cli_ctx.is_yaml_output()
+                or (not forwards and cli_ctx.is_structured_output())
+            ):
+                cli_ctx.render_structured(raw_response, "eero.network.forwards.list/v1")
             else:
                 if not forwards:
                     console.print("[yellow]No port forwards configured[/yellow]")

@@ -87,8 +87,9 @@ eero --non-interactive network forwards delete YOUR-FORWARD-ID --force
 
 Lists the port-forwarding rules. The default output is a `Port Forwards` table with the columns ID,
 Name, External Port, Internal IP, Internal Port, and Protocol; if there are none, it prints
-`No port forwards configured` and exits with code 0. `--output json` prints the API response in the
-standard envelope (the rules are under `.data.data`, inside the API's own response object); every
+`No port forwards configured` and exits with code 0. `--output json` and `yaml` print the API
+response in the standard envelope (the rules are under `.data.data`, inside the API's own response
+object). With no rules, `text` also prints that response instead of the message. Otherwise, every
 other format prints the table.
 
 This command has no local options. To choose the network or output format, put the global options

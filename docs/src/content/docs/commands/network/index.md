@@ -126,7 +126,8 @@ if a detail request fails, that network shows the fewer fields the list itself r
 
 The default table has the columns ID, Name, Status, Public IP, and ISP. `list` output prints one
 line per network with the same fields. If you have no networks, the command prints
-`No networks found` in every output format and exits with code 0.
+`No networks found` in table output; `json` and `yaml` print the envelope with an empty `data`
+list, and `list` and `text` print nothing. All exit with code 0.
 
 ```console title="Synopsis"
 eero network list [OPTIONS]
@@ -346,10 +347,11 @@ eero network transfer --device YOUR-DEVICE-ID --output json
 ### `eero network use`
 
 Saves `NETWORK_ID` as your preferred network in `config.json`, so later commands act on it when
-you don't pass `--network-id`. The command saves the ID first, then fetches the network to confirm
-it exists and prints `Preferred network set to 'NAME' (NETWORK_ID)`. If the check fails, the ID
-stays saved, the command prints `Network ID set to NETWORK_ID, but could not verify: ...`, and it
-still exits with code 0. Run [`eero network list`](#eero-network-list) to find network IDs.
+you don't pass `--network-id`. The command first fetches the network to confirm
+it exists, then saves the ID and prints `Preferred network set to 'NAME' (NETWORK_ID)`. If the check
+fails, nothing is saved, your previous preference stays, and the command exits with the
+[exit code](#exit-codes) for the error, such as 3 when you aren't signed in or 5 when the network
+isn't found. An empty `NETWORK_ID` exits with code 2. Run [`eero network list`](#eero-network-list) to find network IDs.
 
 ```console title="Synopsis"
 eero network use [OPTIONS] NETWORK_ID
@@ -395,18 +397,17 @@ ignore `--output`. See [Output formats](/reference/output-formats/).
 | Code | Meaning | Commands on this page |
 |---|---|---|
 | `0` | Success | All |
-| `1` | The API didn't accept the write, or an unexpected or rate-limit error | All |
-| `2` | Invalid usage: a malformed or inverted `--start`/`--end` window, an out-of-range number, a missing `--name`, an identifier the API rejects, or a Click usage error | All |
-| `3` | Not signed in or the session token expired | All except `use` |
-| `4` | The API denied permission | All except `use` |
-| `5` | Not found: an unknown network, or for `ouicheck`, no matching eero or no serial number or firmware version | All except `use` |
-| `6` | The API reported a conflict | All except `use` |
-| `7` | The request timed out | All except `use` |
+| `1` | The API didn't accept the write, `use` got a network in an unexpected shape, or an unexpected or rate-limit error | All |
+| `2` | Invalid usage: a malformed or inverted `--start`/`--end` window, an out-of-range number, a missing `--name`, an identifier the API rejects, an empty `NETWORK_ID`, or a Click usage error | All |
+| `3` | Not signed in or the session token expired | All |
+| `4` | The API denied permission | All |
+| `5` | Not found: an unknown network, or for `ouicheck`, no matching eero or no serial number or firmware version | All |
+| `6` | The API reported a conflict | All |
+| `7` | The request timed out | All |
 | `8` | Confirmation declined, wrong phrase typed, or `--non-interactive` without `--force` | `reboot`, `rename` |
-| `11` | Eero Plus required | All except `use` |
-| `12` | The feature isn't available on this network | All except `use` |
-| `13` | The API blocked this client version | All except `use` |
-| `14` | Could not reach the Eero API | All except `use` |
+| `11` | Eero Plus required | All |
+| `12` | The feature isn't available on this network | All |
+| `13` | The API blocked this client version | All |
+| `14` | Could not reach the Eero API | All |
 
-`eero network use` exits with code 0 even when it can't verify the network ID, because it saves the
-ID before checking it. See [Exit codes](/reference/exit-codes/) for the full list.
+See [Exit codes](/reference/exit-codes/) for the full list.
