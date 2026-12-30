@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0](https://github.com/fulviofreitas/eeroctl/compare/v3.9.1...v4.0.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** Several commands now exit with an error code where they exited 0, and some output changed.
+- `troubleshoot doctor` exits 1 when a check fails.
+- `network use` exits non-zero and saves nothing if it can't verify the network, so it needs a connection and a valid session.
+- `auth clear` exits 8 when declined, and skips its prompt when `EEROCTL_FORCE` or the global `--force`, `-y` or `--yes` is set.
+- `auth login` exits 3 after three wrong codes, and `auth logout` exits 1 when the API reports failure.
+- Empty results in JSON and YAML are an envelope with empty data, not a message such as "No devices found".
+- `forwards list`, `dhcp reservations`, `profile apps list` and `speedtest show` print an envelope in YAML, not a table.
+- `eero updates check` follows `--output` instead of always printing text.
+
+Signed-off-by: fulviofreitas <21987293+fulviofreitas@users.noreply.github.com>
+
+### 🐛 Bug Fixes
+
+* **cli:** return error codes from failure paths that exited 0 ([#195](https://github.com/fulviofreitas/eeroctl/issues/195)) ([21710dc](https://github.com/fulviofreitas/eeroctl/commit/21710dcc6540881825c5139230e5a140272f5b6b)), closes [#169](https://github.com/fulviofreitas/eeroctl/issues/169)
+
 ## [3.9.1](https://github.com/fulviofreitas/eeroctl/compare/v3.9.0...v3.9.1) (2026-12-30)
 
 ### 🐛 Bug Fixes
