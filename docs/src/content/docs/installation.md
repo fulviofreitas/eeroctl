@@ -122,19 +122,17 @@ Your session and config file are stored outside the package, so upgrading keeps 
 
 ## Set up shell completion
 
-Click, the framework eeroctl is built on, generates completion for bash, zsh, and fish. Add the line for your shell to its startup file:
+The [`eero completion`](/commands/completion/) command prints a completion script for bash, zsh, or fish. Set it up for your shell:
 
-| Shell | Startup file | Line to add |
+| Shell | File | Command or line |
 | --- | --- | --- |
-| bash | `~/.bashrc` | `eval "$(_EERO_COMPLETE=bash_source eero)"` |
-| zsh | `~/.zshrc` | `eval "$(_EERO_COMPLETE=zsh_source eero)"` |
-| fish | `~/.config/fish/config.fish` | `_EERO_COMPLETE=fish_source eero \| source` |
+| bash | `~/.bashrc` | Add `eval "$(eero completion bash)"` |
+| zsh | `~/.zshrc` | Add `eval "$(eero completion zsh)"` after `compinit` runs |
+| fish | `~/.config/fish/completions/eero.fish` | Run `eero completion fish > ~/.config/fish/completions/eero.fish` |
 
 Open a new shell for the change to take effect.
 
-:::caution[Known issue]
-The scripts printed by the built-in [`eero completion`](/commands/completion/) command don't work with the Click version eeroctl uses: they set `_EERO_COMPLETE=complete_bash` (and the zsh and fish equivalents), which Click 8.3 ignores. Use the lines above instead.
-:::
+Bash completion needs Bash 4.4 or later. The system Bash on macOS is 3.2. The scripts complete the `eero` program name only, not `eeroctl`.
 
 ## Next steps
 
