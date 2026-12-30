@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Protocol, Union
 
 import yaml  # type: ignore[import-untyped]
 from rich.console import Console
+from rich.highlighter import ReprHighlighter
 from rich.panel import Panel
 from rich.table import Table
 
@@ -40,6 +41,29 @@ class DetailLevel(str, Enum):
 def _utc_timestamp() -> str:
     """Return the current time as an ISO-8601 UTC string with a ``Z`` suffix."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _print_json(console: Console, envelope: Dict[str, Any]) -> None:
+    """Print *envelope* as JSON, byte for byte.
+
+    Uses `Console.out`, not `Console.print`: `print` wraps long lines and
+    interprets `[tags]` and `:emoji:` codes, which corrupts the data.
+    """
+    console.out(json_lib.dumps(envelope, indent=2, default=str), highlight=False)
+
+
+def _print_yaml(console: Console, envelope: Dict[str, Any]) -> None:
+    """Print *envelope* as YAML, byte for byte (see `_print_json`)."""
+    console.out(
+        yaml.dump(envelope, default_flow_style=False, sort_keys=False, allow_unicode=True),
+        highlight=False,
+    )
+
+
+def json_panel(data: Any, title: str) -> Panel:
+    """Return a table-format panel showing *data* as JSON, without interpreting markup in it."""
+    text = ReprHighlighter()(json_lib.dumps(data, indent=2, default=str))
+    return Panel(text, title=title, border_style="blue")
 
 
 @dataclass
@@ -204,9 +228,7 @@ class OutputRenderer:
             },
         }
 
-        # Use standard json for clean output
-        output = json_lib.dumps(envelope, indent=2, default=str)
-        self.ctx.console.print(output, highlight=False)
+        _print_json(self.ctx.console, envelope)
 
     def render_yaml(
         self,
@@ -235,9 +257,7 @@ class OutputRenderer:
             },
         }
 
-        # Use yaml for clean output
-        output = yaml.dump(envelope, default_flow_style=False, sort_keys=False, allow_unicode=True)
-        self.ctx.console.print(output, highlight=False)
+        _print_yaml(self.ctx.console, envelope)
 
     def render_text(
         self,
@@ -522,8 +542,7 @@ class OutputManager:
                 "warnings": meta.get("warnings", []),
             },
         }
-        output = json_lib.dumps(envelope, indent=2, default=str)
-        self.console.print(output, highlight=False)
+        _print_json(self.console, envelope)
 
     def _render_yaml(
         self,
@@ -541,8 +560,7 @@ class OutputManager:
                 "warnings": meta.get("warnings", []),
             },
         }
-        output = yaml.dump(envelope, default_flow_style=False, sort_keys=False, allow_unicode=True)
-        self.console.print(output, highlight=False)
+        _print_yaml(self.console, envelope)
 
     def _render_text(self, data: Union[Dict, List], schema: str = "") -> None:
         """Render as plain text key-value pairs."""

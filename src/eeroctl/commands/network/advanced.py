@@ -13,10 +13,10 @@ from typing import Optional
 
 import click
 from eero import EeroClient
-from rich.panel import Panel
 
 from ...context import get_cli_context
 from ...exit_codes import ExitCode
+from ...output import json_panel
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
 from ...utils import run_with_client, write_accepted
 
@@ -36,18 +36,12 @@ def routing_show(ctx: click.Context) -> None:
             with cli_ctx.status("Getting routing information..."):
                 routing = await client.get_routing(cli_ctx.network_id)
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(routing, "eero.network.routing.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(routing, "eero.network.routing.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(routing, "eero.network.routing.show/v1")
             else:
-                console.print(
-                    Panel(
-                        json.dumps(routing, indent=2),
-                        title="Routing Information",
-                        border_style="blue",
-                    )
-                )
+                console.print(json_panel(routing, "Routing Information"))
 
         await run_with_client(get_routing)
 
@@ -86,18 +80,12 @@ def thread_show(ctx: click.Context) -> None:
             with cli_ctx.status("Getting Thread information..."):
                 thread_data = await client.get_thread(cli_ctx.network_id)
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(thread_data, "eero.network.thread.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(thread_data, "eero.network.thread.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(thread_data, "eero.network.thread.show/v1")
             else:
-                console.print(
-                    Panel(
-                        json.dumps(thread_data, indent=2),
-                        title="Thread Protocol",
-                        border_style="blue",
-                    )
-                )
+                console.print(json_panel(thread_data, "Thread Protocol"))
 
         await run_with_client(get_thread)
 
@@ -210,18 +198,12 @@ def support_show(ctx: click.Context) -> None:
             with cli_ctx.status("Getting support information..."):
                 support_data = await client.get_support(cli_ctx.network_id)
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(support_data, "eero.network.support.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(support_data, "eero.network.support.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(support_data, "eero.network.support.show/v1")
             else:
-                console.print(
-                    Panel(
-                        json.dumps(support_data, indent=2),
-                        title="Support Information",
-                        border_style="blue",
-                    )
-                )
+                console.print(json_panel(support_data, "Support Information"))
 
         await run_with_client(get_support)
 

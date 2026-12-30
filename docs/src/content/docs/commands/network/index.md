@@ -264,9 +264,8 @@ eero network rename --name "Home Wi-Fi"
 ### `eero network routing`
 
 Shows the network's routing information as the API returns it. The default output is a
-`Routing Information` panel containing the response as indented JSON. `--output json` prints the
-standard envelope, and `--output list` prints `key: value` lines. `yaml` and `text` print the same
-panel as `table`.
+`Routing Information` panel containing the response as indented JSON. `--output json` and `yaml`
+print the standard envelope, and `list` and `text` print `key: value` lines.
 
 This command has no local options. To choose the network or output format, put the global options
 before the command path.
@@ -385,9 +384,8 @@ Partial support:
 
 - `eero network premium` honors only `json` (`eero.network.premium/v1`); every other format prints
   the table panel.
-- `eero network routing` honors `json` (`eero.network.routing.show/v1`) and `list`; `yaml` and
-  `text` print the table panel. It has no local `--output`, so pass the global option before the
-  command path.
+- `eero network routing` honors every format (`schema` `eero.network.routing.show/v1`). It has no
+  local `--output`, so pass the global option before the command path.
 
 `eero network reboot`, `eero network rename`, and `eero network use` print status messages only and
 ignore `--output`. See [Output formats](/reference/output-formats/).

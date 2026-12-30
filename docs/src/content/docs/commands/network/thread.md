@@ -60,8 +60,8 @@ Shows the network's Thread protocol information, as returned by the API. In the 
 it prints the response as indented JSON inside a panel.
 
 This command has no local options; put `--network-id` or `--output` before the command path.
-It recognizes `json` (envelope with the raw response) and `list` (key/value lines); any other
-format, including `yaml` and `text`, shows the panel.
+`json` and `yaml` print the envelope with the raw response, and `list` and `text` print key/value
+lines.
 
 ```console title="Synopsis"
 eero network thread show [OPTIONS]
@@ -74,8 +74,8 @@ eero --output json network thread show
 
 ## Output formats
 
-`eero network thread show` honors the global `--output json` (`schema`
-`eero.network.thread.show/v1`) and `--output list`; other formats show the panel. `thread set`
+`eero network thread show` honors every value of the global `--output` option (`schema`
+`eero.network.thread.show/v1`). `thread set`
 ignores `--output` and prints status messages to stderr. See
 [Output formats](/reference/output-formats/).
 

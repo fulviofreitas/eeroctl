@@ -318,8 +318,8 @@ eero --output json network backup show
 
 Shows cellular backup usage and events, read from two API calls and combined as `usage` and
 `events`. The default output is a `Backup Status` panel containing both as indented JSON.
-`--output json` prints them in the standard envelope, and `--output list` prints them as
-`key: value` lines; `yaml` and `text` print the same panel as `table`. Without Eero Plus it prints
+`--output json` and `yaml` print them in the standard envelope, and `list` and `text` print them as
+`key: value` lines. Without Eero Plus it prints
 `Backup internet requires Eero Plus` and exits with code 11.
 
 This command has no local options. To choose the network or output format, put the global options
@@ -337,9 +337,9 @@ eero --output json --network-id YOUR-NETWORK-ID network backup status | jq '.dat
 ## Output formats
 
 `eero network backup access-points list` and `eero network backup access-points discover` (without
-`--start`) honor `--output` (`table`, `list`, `json`, `yaml`, `text`). `eero network backup show`
-and `eero network backup status` honor only `json` and `list`, through the global option before the
-command path; `yaml` and `text` print the table panel.
+`--start`) honor `--output` (`table`, `list`, `json`, `yaml`, `text`). `eero network backup status`
+honors the same formats through the global option before the command path. `eero network backup show`
+honors only `json` and `list` there; `yaml` and `text` print the table panel.
 
 | Command | `schema` |
 |---|---|
