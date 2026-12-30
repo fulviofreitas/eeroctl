@@ -6,7 +6,7 @@ import pytest
 from click.testing import CliRunner
 
 from eeroctl.const import MASKED_VALUE
-from eeroctl.formatting.generic import mask_secrets, mask_thread_secrets
+from eeroctl.formatting.generic import _SECRET_KEY_NAMES, mask_secrets, mask_thread_secrets
 from eeroctl.main import cli
 
 SECRET_FIELDS = [
@@ -16,6 +16,11 @@ SECRET_FIELDS = [
     "commissioning_credential",
     "active_operational_dataset",
     "active_dataset_tlvs",
+    "psk",
+    "pskd",
+    "token",
+    "commissioner_passphrase",
+    "passcode",
 ]
 RESPONSE = {
     "meta": {"code": 200},
@@ -56,6 +61,14 @@ def test_thread_show_masks_keys(fmt: str):
 def test_thread_keys_are_masked_in_other_payloads():
     masked = mask_secrets({"thread": {"network_key": "s", "channel": 15}, "key": "not-a-secret"})
     assert masked == {"thread": {"network_key": MASKED_VALUE, "channel": 15}, "key": "not-a-secret"}
+
+
+@pytest.mark.parametrize("name", _SECRET_KEY_NAMES)
+def test_thread_masking_covers_every_general_secret_name(name: str):
+    assert mask_thread_secrets({name: "s", f"x_{name}": "s"}) == {
+        name: MASKED_VALUE,
+        f"x_{name}": MASKED_VALUE,
+    }
 
 
 def test_flags_are_not_masked():

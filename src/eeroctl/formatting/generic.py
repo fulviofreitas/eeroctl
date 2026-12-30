@@ -59,8 +59,17 @@ _SECRET_KEY_NAMES = (
     "operational_dataset",
 )
 
-# Matched anywhere in a key name by `mask_thread_secrets`.
-_THREAD_SECRET_KEY_PATTERNS = ("key", "pskc", "credential", "dataset", "tlv", "secret", "password")
+# Matched anywhere in a key name by `mask_thread_secrets`, on top of `_is_secret_key`.
+_THREAD_SECRET_KEY_PATTERNS = (
+    "key",
+    "psk",
+    "pass",
+    "token",
+    "secret",
+    "credential",
+    "dataset",
+    "tlv",
+)
 
 
 def _is_secret_key(key: Any) -> bool:
@@ -119,6 +128,7 @@ def mask_thread_secrets(data: Any, *, _secret: bool = False) -> Any:
             key: mask_thread_secrets(
                 value,
                 _secret=_secret
+                or _is_secret_key(key)
                 or any(pattern in str(key).lower() for pattern in _THREAD_SECRET_KEY_PATTERNS),
             )
             for key, value in data.items()
