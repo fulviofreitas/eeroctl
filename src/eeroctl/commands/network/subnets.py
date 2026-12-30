@@ -38,7 +38,9 @@ from typing import Optional
 import click
 from eero import EeroClient
 
+from ...const import MASKED_VALUE
 from ...exit_codes import ExitCode
+from ...formatting.generic import contains_masked_secret
 from ...formatting.subnets import print_subnet_content_filters, print_subnets_config
 from ...options import apply_options, common_options, force_option, network_option
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
@@ -113,6 +115,12 @@ def subnets_set(
     cli_ctx = apply_options(ctx, network_id=network_id, force=force)
     console = cli_ctx.err_console
     config = _parse_config_json(console, config_json)
+    if contains_masked_secret(config):
+        console.print(
+            f"[red]--config-json contains the masked password {MASKED_VALUE}. "
+            "Replace it with the real password.[/red]"
+        )
+        sys.exit(ExitCode.USAGE_ERROR)
 
     spec = get_write_spec("network subnets set")
     cli_ctx.active_write_spec = spec

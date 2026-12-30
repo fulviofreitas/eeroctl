@@ -348,13 +348,17 @@ class TestSecurityShowExtended:
         assert result.exit_code == 0
         assert "DDNSSECRET123" not in result.output
 
-    def test_json_output_still_carries_the_raw_ddns_value(self, runner: CliRunner):
-        """json stays the deliberate raw-payload opt-in."""
+    def test_json_output_masks_ddns_password_only(self, runner: CliRunner):
+        """json masks the password; the other ddns fields stay raw."""
         network_with_ddns_secret = {
             "meta": {"code": 200},
             "data": {
                 **NETWORK_RESPONSE["data"],
-                "ddns": {"provider": "dyndns", "password": "DDNSSECRET123"},
+                "ddns": {
+                    "provider": "dyndns",
+                    "password": "DDNSSECRET123",
+                    "username": "ddns-user",
+                },
             },
         }
         mock_client = _mock_client(
@@ -365,7 +369,13 @@ class TestSecurityShowExtended:
             result = runner.invoke(cli, ["--output", "json", "network", "security", "show"])
 
         parsed = json.loads(result.output)
-        assert parsed["data"]["ddns"]["password"] == "DDNSSECRET123"
+        assert result.exit_code == 0
+        assert "DDNSSECRET123" not in result.output
+        assert parsed["data"]["ddns"] == {
+            "provider": "dyndns",
+            "password": "********",
+            "username": "ddns-user",
+        }
         assert "passpoint" in result.output
 
 

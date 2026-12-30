@@ -35,7 +35,13 @@ from ...formatting.backup_access_points import (
     print_backup_ssid_discovery,
 )
 from ...options import apply_options, common_options, force_option, network_option
-from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
+from ...safety import (
+    SafetyContext,
+    SafetyError,
+    get_write_spec,
+    reject_masked_password,
+    require_write_confirmation,
+)
 from ...transformers import extract_data
 from ...transformers.backup_access_points import (
     extract_backup_access_points,
@@ -421,6 +427,8 @@ def backup_access_points_add(
         console.print("[red]--password is required when --non-interactive is set[/red]")
         sys.exit(ExitCode.USAGE_ERROR)
 
+    reject_masked_password(console, password)
+
     spec = get_write_spec("network backup access-points add")
     cli_ctx.active_write_spec = spec
     try:
@@ -445,6 +453,7 @@ def backup_access_points_add(
             confirmation_prompt=True,
             err=True,
         )
+        reject_masked_password(console, password)
 
     async def run_cmd() -> None:
         async def add(client: EeroClient) -> None:
@@ -519,6 +528,8 @@ def backup_access_points_update(
         console.print("[red]--password requires a value when --non-interactive is set[/red]")
         sys.exit(ExitCode.USAGE_ERROR)
 
+    reject_masked_password(console, password)
+
     spec = get_write_spec("network backup access-points update")
     cli_ctx.active_write_spec = spec
     try:
@@ -546,6 +557,7 @@ def backup_access_points_update(
             confirmation_prompt=True,
             err=True,
         )
+        reject_masked_password(console, password)
 
     async def run_cmd() -> None:
         async def update(client: EeroClient) -> None:

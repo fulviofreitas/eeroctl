@@ -22,7 +22,7 @@ from .base import (
     format_datetime,
     format_network_status,
 )
-from .generic import render_generic
+from .generic import mask_secrets, render_generic
 
 # ==================== Network Table ====================
 
@@ -573,4 +573,4 @@ def print_network_dhcp_view(cli_ctx: EeroCliContext, data: Dict[str, Any]) -> No
     `network dhcp show` row); each sub-object's shape beyond the key name is
     undocumented, so this goes through the generic key/value renderer.
     """
-    render_generic(cli_ctx, data, "eero.network.dhcp.show/v1")
+    render_generic(cli_ctx, mask_secrets(data), "eero.network.dhcp.show/v1")

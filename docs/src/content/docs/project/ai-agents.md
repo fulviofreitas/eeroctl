@@ -34,7 +34,7 @@ If an agent runs eeroctl commands, rather than only writing code, it acts on a r
 5. **Never pass `--force` to a write that restarts the mesh without a person's explicit approval.** These writes take every device on the network offline for several minutes. They're listed in [Commands that restart the mesh](/guides/network-settings/#commands-that-restart-the-mesh) and tagged <span class="api-tag api-tag--reboot" title="Restarts every eero on the network">restarts mesh</span> in the command reference. Never set `EEROCTL_FORCE`.
 6. **Ask before other confirmed writes.** Exit code 8 means a person should decide. Show them the command and what it does, and add `--force` only after they agree.
 7. **Use IDs, not names.** Get IDs from `--output json` and pass them to later commands, so a renamed or duplicated name can't change the target.
-8. **Keep secrets out of output.** JSON and YAML aren't redacted and can contain passwords and tokens. Don't echo them back to the user or into logs. Supply sessions with `EEROCTL_SESSION_TOKEN` from a secret store, never inline in a command.
+8. **Keep secrets out of output.** JSON and YAML generally aren't redacted and can contain passwords and tokens; only [some commands mask passwords, tokens, and secrets](/reference/output-formats/#redaction). Don't echo them back to the user or into logs. Supply sessions with `EEROCTL_SESSION_TOKEN` from a secret store, never inline in a command.
 9. **Put global options right after `eero`.** `--non-interactive`, `--quiet`, and `--debug` exist only there. See [Where options can go](/configure/global-options/#where-options-can-go).
 
 A safe read looks like this:

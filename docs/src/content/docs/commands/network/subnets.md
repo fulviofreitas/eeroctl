@@ -159,11 +159,18 @@ eero network subnets show --output json > subnets.json
 eero network subnets set --config-json "$(jq -c .data subnets.json)"
 ```
 
+:::caution[Replace masked passwords]
+`subnets show` masks passwords, tokens, and secrets as `********`. Before you send saved output back with `subnets set`,
+replace each masked value with the real password. `subnets set` rejects a password field that is
+exactly `********` with exit code 2, before it asks for confirmation or sends any request.
+:::
+
 ### `eero network subnets show`
 
 Shows the network's subnet configuration, as returned by the API. In `table`, `list`, and `text`
-output, values under sensitive-looking keys are replaced with `<redacted>`; `json` and `yaml`
-output the full payload.
+output, values under sensitive-looking keys are replaced with `<redacted>`. In `json` and `yaml`
+output, passwords, tokens, and secrets are masked (`********` when set, `null` when unset) and the rest of the payload is
+unredacted.
 
 ```console title="Synopsis"
 eero network subnets show [OPTIONS]

@@ -104,8 +104,12 @@ The envelope, pretty-printed. JSON uses two-space indentation. YAML keeps the ke
 
 To keep secrets off your screen, table, list, and text output from eeroctl's generic renderer replace the values of sensitive keys with `<redacted>`. A key is sensitive when its name contains a word such as `password`, `token`, `secret`, `key`, `cookie`, `session`, `auth`, `credential`, `email`, or `phone`. MAC addresses, serial numbers, and URLs are shown.
 
-:::caution[JSON and YAML are never redacted]
-JSON and YAML output contain the data exactly as the API returned it, which can include passwords, tokens, email addresses, and phone numbers. Treat saved JSON and YAML output as sensitive, and review it before you share it.
+These commands mask passwords, tokens, and secrets in every format: `network show`, `network security show`, `network dhcp show`, `network premium`, `network backup access-points list`, and `network subnets show`. In JSON and YAML output, a set value appears as `********` and an unset one as `null`.
+
+Commands that set a password reject the value `********` and exit with code 2, so that saved output can't set the placeholder as a password.
+
+:::caution[JSON and YAML can contain sensitive data]
+Apart from that masking, JSON and YAML output aren't redacted. Output from other commands can include passwords, and any JSON or YAML output can include tokens, email addresses, phone numbers, or other identifying data. Treat saved output as sensitive, and review it before you share it.
 :::
 
 ## Errors

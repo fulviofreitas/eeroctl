@@ -89,7 +89,7 @@ Full documentation lives at **[eeroctl-docs.pages.dev](https://eeroctl-docs.page
 
 ## 🔗 Dependencies
 
-Requires [eero-api](https://github.com/fulviofreitas/eero-api) **8.5.3** (pinned exactly) and Python 3.12+.
+Requires [eero-api](https://github.com/fulviofreitas/eero-api) **8.5.5** (pinned exactly) and Python 3.12+.
 
 ## 📄 License
 

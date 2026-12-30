@@ -116,7 +116,7 @@ Output fields are unchanged. The password is always shown as `********`, in ever
 
 ### Generic output masks sensitive keys
 
-Commands whose response shape the API doesn't document print through a generic renderer. In table, list, and text output, it replaces the value of any key that contains a sensitive word, such as `password`, `token`, `secret`, `key`, `session`, `auth`, `email`, or `phone`, with `<redacted>`. JSON and YAML are never masked. See [Redaction](/reference/output-formats/#redaction).
+Commands whose response shape the API doesn't document print through a generic renderer. In table, list, and text output, it replaces the value of any key that contains a sensitive word, such as `password`, `token`, `secret`, `key`, `session`, `auth`, `email`, or `phone`, with `<redacted>`. JSON and YAML aren't masked, except for passwords, tokens, and secrets in a few commands. See [Redaction](/reference/output-formats/#redaction).
 
 ### IDs, paths, and URLs pass through unchanged
 

@@ -479,7 +479,7 @@ question and prints a note that this write isn't verified against a live network
 Under `--non-interactive`, `--password` is required: without it the command prints
 `--password is required when --non-interactive is set` and exits with code 2, even with
 `--force`. The command doesn't read the current credentials and never prints the password. On
-success it prints `PPPoE configured.`
+success it prints `PPPoE configured.` The command rejects the value `********`, the placeholder that read commands print, and exits with code 2 without sending the write.
 
 To avoid leaving the password in your shell history, omit `--password` and type it at the prompt.
 
@@ -731,7 +731,7 @@ status messages only. See [Output formats](/reference/output-formats/).
 |---|---|---|
 | `0` | Success, including "support data is unavailable" and "already configured; no change made" (never for `updates apply`, which always writes) | All |
 | `1` | The API didn't accept the write, the node has no serial number (`led cycle`), or an unexpected or rate-limit error | All |
-| `2` | Invalid usage: a value out of range, an invalid `ACTION`, missing or conflicting `nightlight schedule` options, invalid `--schedule-json`, `pppoe set` without `--password` under `--non-interactive`, an identifier the API rejects, or a Click usage error | All |
+| `2` | Invalid usage: a value out of range, an invalid `ACTION`, missing or conflicting `nightlight schedule` options, invalid `--schedule-json`, `pppoe set` without `--password` under `--non-interactive`, an identifier the API rejects, a `********` password, or a Click usage error | All |
 | `3` | Not signed in or the session token expired | All |
 | `4` | The API denied permission | All |
 | `5` | No node matches `EERO_IDENTIFIER`, or the node has no serial number (`support`) | All except `list`, `updates show`, `updates check`, `updates apply`, and `updates hour set` |

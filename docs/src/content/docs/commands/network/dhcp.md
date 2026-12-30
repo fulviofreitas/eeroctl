@@ -304,7 +304,8 @@ eero network dhcp set --mode automatic
 Shows the network's DHCP-related settings, read from the network record: `dhcp`, `lease`,
 `connection`, `ip_settings`, and `wan_type`, each as the API returns it (empty when the API doesn't
 return it). In `table`, `list`, and `text` output, values under sensitive-looking keys are replaced
-with `<redacted>`; `json` and `yaml` output the full payload.
+with `<redacted>`. In `json` and `yaml` output, passwords, tokens, and secrets are masked
+(`********` when set, `null` when unset) and the rest of the payload is unredacted.
 
 ```console title="Synopsis"
 eero network dhcp show [OPTIONS]

@@ -43,7 +43,7 @@ SSID. If you omit `--password`, it then prompts for the password twice with hidd
 secret never appears in your shell history. With `--non-interactive` you must pass `--password`;
 otherwise the command exits with code 2 before any prompt. On success it prints
 `Backup access point added.` and suggests checking the result with
-`eero network backup access-points list`.
+`eero network backup access-points list`. The command rejects the value `********`, the placeholder that read commands print, and exits with code 2 without sending the write.
 
 ```console title="Synopsis"
 eero network backup access-points add [OPTIONS]
@@ -152,8 +152,9 @@ eero network backup access-points discover --output json
 
 Lists the configured backup access points, as the API returns them. Use the IDs it shows with
 `update`, `delete`, and `rearrange`. In `table`, `list`, and `text` output, values under
-sensitive-looking keys (such as passwords) are replaced with `<redacted>`; `json` and `yaml` output
-the full payload.
+sensitive-looking keys (such as passwords) are replaced with `<redacted>`. In `json` and `yaml`
+output, passwords, tokens, and secrets are masked (`********` when set, `null` when unset) and the rest of the payload is
+unredacted.
 
 ```console title="Synopsis"
 eero network backup access-points list [OPTIONS]
@@ -204,7 +205,7 @@ unchanged.
 `--password` takes an optional value. With a value, that value becomes the new password. Without a
 value (`--password` alone, or the literal `--password PROMPT`), the command prompts for the
 password twice with hidden input after you confirm. With `--non-interactive`, `--password` needs a
-value; otherwise the command exits with code 2 before any prompt.
+value; otherwise the command exits with code 2 before any prompt. The command rejects the value `********`, the placeholder that read commands print, and exits with code 2 without sending the write.
 
 The command asks a yes/no question that names the ID, then sends the change. On success it prints
 `Backup access point updated.` and suggests checking the result with
@@ -357,7 +358,7 @@ print status messages to stderr and ignore `--output`. See
 |---|---|---|
 | `0` | Success, including "already configured; no change made" | All |
 | `1` | The API didn't accept the write, or an unexpected or rate-limit error | All |
-| `2` | Invalid usage: no field passed to `update`, a missing `--password` (or a value-less `--password`) with `--non-interactive`, an ID the API rejects, or a Click usage error | All; the password checks apply to `access-points add` and `access-points update` |
+| `2` | Invalid usage: no field passed to `update`, a missing `--password` (or a value-less `--password`) with `--non-interactive`, an ID the API rejects, a `********` password, or a Click usage error | All; the password checks apply to `access-points add` and `access-points update` |
 | `3` | Not signed in or the session token expired | All |
 | `4` | The API denied permission | All |
 | `5` | Not found, for example an unknown backup access point ID | All |

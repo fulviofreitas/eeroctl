@@ -130,6 +130,8 @@ With the global `--output json`, `yaml`, or `text`, it prints a small result obj
 success message. [`eero network guest set --password`](#eero-network-guest-set) sends the same
 password write.
 
+The command rejects the value `********`, the placeholder that read commands print, and exits with code 2 without sending the write.
+
 ```console title="Synopsis"
 eero network guest password set [OPTIONS]
 ```
@@ -164,7 +166,7 @@ clients disconnect while the change propagates. It asks
   network is already on.
 
 Unlike `guest password set`, this command never prompts for the password; pass it with
-`--password`.
+`--password`. The command rejects the value `********`, the placeholder that read commands print, and exits with code 2 without sending the write.
 
 ```console title="Synopsis"
 eero network guest set [OPTIONS]
@@ -219,7 +221,7 @@ stderr and nothing to stdout. See [Output formats](/reference/output-formats/).
 |---|---|---|
 | `0` | Success, including "already configured; no change made" | All |
 | `1` | The API didn't accept the write, or an unexpected or rate-limit error | All |
-| `2` | Invalid usage: `--non-interactive` without `--password`, or a Click usage error | `password set` (the `--password` check); all (usage errors) |
+| `2` | Invalid usage: `--non-interactive` without `--password`, a `********` password, or a Click usage error | `password set` (the `--password` check); all (usage errors) |
 | `3` | Not signed in or the session token expired | All |
 | `4` | The API denied permission | All |
 | `5` | The network wasn't found | All |
