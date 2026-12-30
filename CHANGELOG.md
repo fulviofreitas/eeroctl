@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.5](https://github.com/fulviofreitas/eeroctl/compare/v4.0.4...v4.0.5) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **network:** mask thread keys and credentials ([#199](https://github.com/fulviofreitas/eeroctl/issues/199)) ([0c01b6d](https://github.com/fulviofreitas/eeroctl/commit/0c01b6d35fc7139f0a37c67e53de9e2643450d6e))
+
 ## [4.0.4](https://github.com/fulviofreitas/eeroctl/compare/v4.0.3...v4.0.4) (2026-12-30)
 
 ### 🐛 Bug Fixes
