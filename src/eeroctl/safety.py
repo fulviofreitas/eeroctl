@@ -25,6 +25,7 @@ import click
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
+from .const import MASKED_VALUE
 from .exit_codes import ExitCode
 
 
@@ -396,6 +397,24 @@ def require_write_confirmation(
         ctx=ctx,
         console=console,
     )
+
+
+def reject_masked_password(console: Console, password: Optional[str]) -> None:
+    """Exit 2 if *password* is the placeholder that read commands print.
+
+    Sending it back would set the literal placeholder as the password. Call
+    before confirmation for an option value, and again after a prompt.
+
+    Args:
+        console: Console for the error message.
+        password: The password about to be written, or None if not supplied.
+    """
+    if password == MASKED_VALUE:
+        console.print(
+            f"[red]{MASKED_VALUE} is the masked placeholder, not a password. "
+            "Enter the real password.[/red]"
+        )
+        sys.exit(ExitCode.USAGE_ERROR)
 
 
 def _build_registry(specs: Dict[str, WriteSpec]) -> Dict[str, WriteSpec]:

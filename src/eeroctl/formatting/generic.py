@@ -14,8 +14,9 @@ goes through `EeroCliContext.render_structured` too. `json`/`yaml` also go
 through `render_structured`, but -- unlike `table`/`list`/`text` -- get the
 raw `data` passed straight into the schema envelope untouched (the "raw data
 passthrough" the plan calls for): `json`/`yaml` is the user's explicit
-opt-in to the full payload, scripted with `jq` or similar, so it is never
-redacted.
+opt-in to the full payload, scripted with `jq` or similar, so it is not
+redacted. Commands whose payload carries Wi-Fi passwords pass it through
+`mask_secrets` first, which masks those values in every format.
 
 `table`/`list`/`text` render for a human on a terminal, and these commands
 print *undocumented* API payloads verbatim -- there is no dedicated view
@@ -32,13 +33,77 @@ rather than calling `render_generic` directly from `commands/`, so the
 schema string lives in exactly one place per command.
 """
 
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
-from ..const import GENERIC_RENDER_SENSITIVE_KEY_PATTERNS
+from ..const import GENERIC_RENDER_SENSITIVE_KEY_PATTERNS, MASKED_VALUE
 from ..context import EeroCliContext
 from ..output import OutputMeta
 
 _REDACTED = "<redacted>"
+
+# Key names (lowercased, `-` read as `_`) that hold a secret, matched
+# exactly or as a `_`-separated suffix.
+_SECRET_KEY_NAMES = (
+    "password",
+    "passphrase",
+    "psk",
+    "pre_shared_key",
+    "preshared_key",
+    "token",
+    "secret",
+)
+
+
+def _is_secret_key(key: Any) -> bool:
+    """Whether *key* names a password, token, or secret."""
+    name = str(key).lower().replace("-", "_")
+    return any(name == s or name.endswith(f"_{s}") for s in _SECRET_KEY_NAMES)
+
+
+def mask_secrets(data: Any) -> Any:
+    """Recursively mask passwords, tokens, and secrets, for output in any format.
+
+    Unlike `redact_sensitive`, this matches key names narrowly and only
+    replaces string or null values, so flags and capability objects (such as
+    `one_password`) keep their shape. A set value becomes `MASKED_VALUE`;
+    an empty or null one becomes `None`. Strings directly under a `resources`
+    map are URL paths, not secrets, and are left alone.
+
+    Args:
+        data: The payload to mask (typically a dict, any JSON-ish shape).
+
+    Returns:
+        A masked copy; *data* itself is never mutated.
+    """
+    if isinstance(data, list):
+        return [mask_secrets(item) for item in data]
+    if not isinstance(data, dict):
+        return data
+
+    masked: Dict[Any, Any] = {}
+    for key, value in data.items():
+        if key == "resources" and isinstance(value, dict):
+            masked[key] = {k: mask_secrets(v) for k, v in value.items()}
+        elif _is_secret_key(key) and (value is None or isinstance(value, str)):
+            masked[key] = MASKED_VALUE if value else None
+        else:
+            masked[key] = mask_secrets(value)
+    return masked
+
+
+def contains_masked_secret(data: Any) -> bool:
+    """Whether any password key in *data*, at any depth, holds `MASKED_VALUE`.
+
+    Guards writes against masked read output being sent back as the password.
+    """
+    if isinstance(data, list):
+        return any(contains_masked_secret(item) for item in data)
+    if not isinstance(data, dict):
+        return False
+    return any(
+        (_is_secret_key(key) and value == MASKED_VALUE) or contains_masked_secret(value)
+        for key, value in data.items()
+    )
 
 
 def _is_sensitive_key(key: Any) -> bool:

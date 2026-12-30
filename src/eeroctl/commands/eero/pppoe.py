@@ -13,7 +13,13 @@ from eero import EeroClient
 
 from ...context import get_cli_context
 from ...exit_codes import ExitCode
-from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
+from ...safety import (
+    SafetyContext,
+    SafetyError,
+    get_write_spec,
+    reject_masked_password,
+    require_write_confirmation,
+)
 from ...utils import run_with_client, write_accepted
 from .base import resolve_eero_identifier
 
@@ -65,6 +71,8 @@ def pppoe_set(
         console.print("[red]--password is required when --non-interactive is set[/red]")
         sys.exit(ExitCode.USAGE_ERROR)
 
+    reject_masked_password(console, password)
+
     spec = get_write_spec("eero pppoe set")
     cli_ctx.active_write_spec = spec
     try:
@@ -90,6 +98,7 @@ def pppoe_set(
             confirmation_prompt=True,
             err=True,
         )
+        reject_masked_password(console, password)
 
     async def run_cmd() -> None:
         async def set_pppoe(client: EeroClient) -> None:

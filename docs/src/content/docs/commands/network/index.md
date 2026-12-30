@@ -191,7 +191,8 @@ expiry date. The subscription counts as active when the API reports it active or
 active subscription.
 
 Only `--output json` changes the output: it prints the API's premium data plus an `is_active`
-field. Every other format, including `yaml`, `list`, and `text`, prints the `Premium Status` panel.
+field, with any passwords, tokens, and secrets in it masked. Every other format, including `yaml`, `list`, and `text`,
+prints the `Premium Status` panel.
 
 ```console title="Synopsis"
 eero network premium [OPTIONS]
@@ -300,12 +301,12 @@ eero network scan --output json
 Shows details for the network. The default table output prints a set of panels: basic details,
 health (when reported), connection, location (when reported), DHCP, DNS, settings, and the latest
 speed test (when available). `list` output prints the same curated fields as `key: value` lines.
-`json`, `yaml`, and `text` output the full normalized network record.
+`json`, `yaml`, and `text` output the full normalized network record. Passwords, tokens, and secrets are masked in every
+format: `********` when set, and `null` in `json` and `yaml` when unset.
 
 :::caution
-The `json`, `yaml`, and `text` output include every field of the normalized network record,
-including the guest network password when the API returns it. Don't paste that output into
-public places. For DNS details only, use
+The `json`, `yaml`, and `text` output include every field of the normalized network record, which
+can contain identifying data. Don't paste that output into public places. For DNS details only, use
 [`eero network dns show`](/commands/network/dns/#eero-network-dns-show).
 :::
 

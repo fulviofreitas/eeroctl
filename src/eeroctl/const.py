@@ -22,8 +22,9 @@ KEYRING_ACCOUNT_NAME = "auth-tokens"
 # `email`/`phone`/`sms` are added on top: contact-info keys the SDK's logger
 # doesn't need to worry about but eeroctl's generic renderer does, since it
 # prints undocumented API payloads verbatim in table/text/list output.
-# `json`/`yaml` output is never redacted -- it is the user's explicit opt-in
-# to the raw payload.
+# Generic `json`/`yaml` output is not redacted -- it is the user's explicit
+# opt-in to the raw payload. The exception is the commands that call
+# `formatting.generic.mask_secrets`, which mask passwords in every format.
 try:
     from eero.logging import _ZERO_VISIBILITY_PATTERNS as _SDK_ZERO_VISIBILITY_PATTERNS
 except ImportError:  # pragma: no cover - guards a future SDK rename
@@ -70,6 +71,10 @@ GENERIC_RENDER_SENSITIVE_KEY_PATTERNS: Tuple[str, ...] = (
     tuple(sorted(_SDK_ZERO_VISIBILITY_PATTERNS - GENERIC_RENDER_EXCLUDED_KEY_PATTERNS))
     + GENERIC_RENDER_CONTACT_INFO_KEY_PATTERNS
 )
+
+
+MASKED_VALUE = "********"
+"""Placeholder emitted in place of a password that is set."""
 
 
 class EeroDeviceType(str, Enum):

@@ -420,8 +420,10 @@ combines them:
   `hide_5g`, and `ddns` from the network record. Values under sensitive-looking keys (for example a
   dynamic DNS token) are replaced with `<redacted>`.
 
-With `--output json`, the command prints the full combined payload, unredacted. With
-`--output list`, it prints key/value lines, with the extended fields redacted the same way. With
+With `--output json`, the command prints the full combined payload. Only passwords, tokens, and secrets are masked
+(`********` when set, `null` when unset), so other values can contain identifying data. With
+`--output list`, it prints key/value lines, with passwords, tokens, and secrets masked and other sensitive-looking
+extended fields redacted. With
 `--output yaml` or `--output text`, it currently prints the same tables as the default output.
 
 This command has no local `--output` or `--network-id`; put the global options before the command

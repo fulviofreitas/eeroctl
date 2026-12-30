@@ -23,9 +23,16 @@ from rich.table import Table
 
 from ...context import ensure_cli_context, get_cli_context
 from ...exit_codes import ExitCode
+from ...formatting.generic import mask_secrets
 from ...options import apply_options, force_option, network_option, output_option
 from ...output import OutputFormat
-from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
+from ...safety import (
+    SafetyContext,
+    SafetyError,
+    get_write_spec,
+    reject_masked_password,
+    require_write_confirmation,
+)
 from ...transformers import extract_id_from_url, extract_networks
 from ...transformers.network import extract_network, normalize_network
 from ...utils import run_with_client, set_preferred_network, write_accepted
@@ -243,7 +250,7 @@ def network_show(ctx: click.Context, output: Optional[str], network_id: Optional
 
             if cli_ctx.is_structured_output():
                 # Remove _raw for structured output
-                output_data = {k: v for k, v in network.items() if k != "_raw"}
+                output_data = mask_secrets({k: v for k, v in network.items() if k != "_raw"})
                 cli_ctx.render_structured(output_data, "eero.network.show/v1")
             elif cli_ctx.is_list_output():
                 # Curated key-value output matching table fields
@@ -352,7 +359,7 @@ def network_premium(ctx: click.Context, output: Optional[str], network_id: Optio
 
             if cli_ctx.is_json_output():
                 renderer.render_json(
-                    {**premium_data, "is_active": is_premium},
+                    mask_secrets({**premium_data, "is_active": is_premium}),
                     "eero.network.premium/v1",
                 )
             else:
@@ -420,6 +427,8 @@ def password_set(
         console.print("[red]--password is required when --non-interactive is set[/red]")
         sys.exit(ExitCode.USAGE_ERROR)
 
+    reject_masked_password(console, password)
+
     spec = get_write_spec("network password set")
     cli_ctx.active_write_spec = spec
     try:
@@ -445,6 +454,7 @@ def password_set(
             confirmation_prompt=True,
             err=True,
         )
+        reject_masked_password(console, password)
 
     async def run_cmd() -> None:
         async def set_password(client: EeroClient) -> None:

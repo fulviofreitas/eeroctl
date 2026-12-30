@@ -71,6 +71,8 @@ password). On success it prints `Network password set.`; if the API doesn't acce
 prints `Failed to set network password` and exits with code 1. Check the result with
 `eero network show`.
 
+The command rejects the value `********`, the placeholder that read commands print, and exits with code 2 without sending the write.
+
 ```console title="Synopsis"
 eero network password set [OPTIONS]
 ```
@@ -119,7 +121,7 @@ messages to stderr and nothing to stdout. To read the network after the change, 
 |---|---|---|
 | `0` | Success | All |
 | `1` | The API didn't accept the write, or an unexpected or rate-limit error | All |
-| `2` | Invalid usage: `--non-interactive` without `--password`, or a Click usage error | `set` (the `--password` check); all (usage errors) |
+| `2` | Invalid usage: `--non-interactive` without `--password`, a `********` password, or a Click usage error | `set` (the `--password` check); all (usage errors) |
 | `3` | Not signed in or the session token expired | All |
 | `4` | The API denied permission | All |
 | `5` | The network wasn't found | All |

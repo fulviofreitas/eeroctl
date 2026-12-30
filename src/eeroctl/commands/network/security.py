@@ -70,7 +70,7 @@ def security_show(ctx: click.Context) -> None:
     straight from the `get_network` envelope since no dedicated GETs exist
     for them (migration plan §4, `network security show` (extend) row).
     """
-    from ...formatting.generic import redact_sensitive
+    from ...formatting.generic import mask_secrets, redact_sensitive
     from ...transformers.network import extract_network, extract_network_security_extras
 
     cli_ctx = get_cli_context(ctx)
@@ -88,15 +88,19 @@ def security_show(ctx: click.Context) -> None:
 
             if cli_ctx.is_json_output():
                 # json is the user's explicit opt-in to the raw payload (see
-                # formatting/generic.py); extras are not redacted here.
-                renderer.render_json({**sec_data, **extras}, "eero.network.security.show/v1")
+                # formatting/generic.py); only passwords are masked here.
+                renderer.render_json(
+                    mask_secrets({**sec_data, **extras}), "eero.network.security.show/v1"
+                )
             elif cli_ctx.is_list_output():
                 # `ddns` may carry a provider username/token (migration plan
                 # §4, `network security show` (extend) row); this bespoke
                 # render_text call bypasses the generic renderer, so redact
                 # extras the same way it would.
                 safe_extras = redact_sensitive(extras)
-                renderer.render_text({**sec_data, **safe_extras}, "eero.network.security.show/v1")
+                renderer.render_text(
+                    {**mask_secrets(sec_data), **safe_extras}, "eero.network.security.show/v1"
+                )
             else:
                 table = Table(title="Security Settings")
                 table.add_column("Setting", style="cyan")
