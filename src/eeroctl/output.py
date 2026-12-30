@@ -19,6 +19,7 @@ from rich.console import Console
 from rich.highlighter import ReprHighlighter
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 
 class OutputFormat(str, Enum):
@@ -58,6 +59,11 @@ def _print_yaml(console: Console, envelope: Dict[str, Any]) -> None:
         yaml.dump(envelope, default_flow_style=False, sort_keys=False, allow_unicode=True),
         highlight=False,
     )
+
+
+def _print_line(console: Console, text: str) -> None:
+    """Print one line of `text`/`list` output as is, on one line (see `_print_json`)."""
+    console.out(text, highlight=False)
 
 
 def json_panel(data: Any, title: str) -> Panel:
@@ -279,45 +285,45 @@ class OutputRenderer:
         elif isinstance(data, list):
             for i, item in enumerate(data):
                 if i > 0:
-                    self.ctx.console.print("---", highlight=False)
+                    _print_line(self.ctx.console, "---")
                 if isinstance(item, dict):
                     self._render_text_dict(item)
                 else:
-                    self.ctx.console.print(str(item), highlight=False)
+                    _print_line(self.ctx.console, str(item))
         else:
-            self.ctx.console.print(str(data), highlight=False)
+            _print_line(self.ctx.console, str(data))
 
     def _render_text_dict(self, data: Dict[str, Any], prefix: str = "") -> None:
         """Render a dictionary as plain text key-value pairs."""
         for key, value in data.items():
             formatted_key = key.replace("_", " ").title()
             if isinstance(value, dict):
-                self.ctx.console.print(f"{prefix}{formatted_key}:", highlight=False)
+                _print_line(self.ctx.console, f"{prefix}{formatted_key}:")
                 self._render_text_dict(value, prefix=prefix + "  ")
             elif isinstance(value, list):
                 if not value:
-                    self.ctx.console.print(f"{prefix}{formatted_key}: (none)", highlight=False)
+                    _print_line(self.ctx.console, f"{prefix}{formatted_key}: (none)")
                 elif all(isinstance(v, (str, int, float, bool)) for v in value):
-                    self.ctx.console.print(
+                    _print_line(
+                        self.ctx.console,
                         f"{prefix}{formatted_key}: {', '.join(str(v) for v in value)}",
-                        highlight=False,
                     )
                 else:
-                    self.ctx.console.print(f"{prefix}{formatted_key}:", highlight=False)
+                    _print_line(self.ctx.console, f"{prefix}{formatted_key}:")
                     for item in value:
                         if isinstance(item, dict):
                             self._render_text_dict(item, prefix=prefix + "  ")
-                            self.ctx.console.print(f"{prefix}  ---", highlight=False)
+                            _print_line(self.ctx.console, f"{prefix}  ---")
                         else:
-                            self.ctx.console.print(f"{prefix}  - {item}", highlight=False)
+                            _print_line(self.ctx.console, f"{prefix}  - {item}")
             elif value is None:
-                self.ctx.console.print(f"{prefix}{formatted_key}: -", highlight=False)
+                _print_line(self.ctx.console, f"{prefix}{formatted_key}: -")
             elif isinstance(value, bool):
-                self.ctx.console.print(
-                    f"{prefix}{formatted_key}: {'yes' if value else 'no'}", highlight=False
+                _print_line(
+                    self.ctx.console, f"{prefix}{formatted_key}: {'yes' if value else 'no'}"
                 )
             else:
-                self.ctx.console.print(f"{prefix}{formatted_key}: {value}", highlight=False)
+                _print_line(self.ctx.console, f"{prefix}{formatted_key}: {value}")
 
     def render_mutation_result(
         self,
@@ -391,7 +397,7 @@ class OutputRenderer:
             items: List of items to render
         """
         for item in items:
-            self.ctx.console.print(item, highlight=False)
+            _print_line(self.ctx.console, item)
 
     def render_panel(
         self,
@@ -572,43 +578,41 @@ class OutputManager:
         elif isinstance(data, list):
             for i, item in enumerate(data):
                 if i > 0:
-                    self.console.print("---", highlight=False)
+                    _print_line(self.console, "---")
                 if isinstance(item, dict):
                     self._render_text_dict(item)
                 else:
-                    self.console.print(str(item), highlight=False)
+                    _print_line(self.console, str(item))
 
     def _render_text_dict(self, data: Dict[str, Any], prefix: str = "") -> None:
         """Render a dictionary as plain text key-value pairs."""
         for key, value in data.items():
             formatted_key = key.replace("_", " ").title()
             if isinstance(value, dict):
-                self.console.print(f"{prefix}{formatted_key}:", highlight=False)
+                _print_line(self.console, f"{prefix}{formatted_key}:")
                 self._render_text_dict(value, prefix=prefix + "  ")
             elif isinstance(value, list):
                 if not value:
-                    self.console.print(f"{prefix}{formatted_key}: (none)", highlight=False)
+                    _print_line(self.console, f"{prefix}{formatted_key}: (none)")
                 elif all(isinstance(v, (str, int, float, bool)) for v in value):
-                    self.console.print(
+                    _print_line(
+                        self.console,
                         f"{prefix}{formatted_key}: {', '.join(str(v) for v in value)}",
-                        highlight=False,
                     )
                 else:
-                    self.console.print(f"{prefix}{formatted_key}:", highlight=False)
+                    _print_line(self.console, f"{prefix}{formatted_key}:")
                     for item in value:
                         if isinstance(item, dict):
                             self._render_text_dict(item, prefix=prefix + "  ")
-                            self.console.print(f"{prefix}  ---", highlight=False)
+                            _print_line(self.console, f"{prefix}  ---")
                         else:
-                            self.console.print(f"{prefix}  - {item}", highlight=False)
+                            _print_line(self.console, f"{prefix}  - {item}")
             elif value is None:
-                self.console.print(f"{prefix}{formatted_key}: -", highlight=False)
+                _print_line(self.console, f"{prefix}{formatted_key}: -")
             elif isinstance(value, bool):
-                self.console.print(
-                    f"{prefix}{formatted_key}: {'yes' if value else 'no'}", highlight=False
-                )
+                _print_line(self.console, f"{prefix}{formatted_key}: {'yes' if value else 'no'}")
             else:
-                self.console.print(f"{prefix}{formatted_key}: {value}", highlight=False)
+                _print_line(self.console, f"{prefix}{formatted_key}: {value}")
 
     def _get_columns_for_schema(self, schema: str, data_keys: List[str]) -> List[str]:
         """Get the columns to display based on schema and available keys."""
@@ -643,6 +647,13 @@ class OutputManager:
         if isinstance(value, Enum):
             return str(value.name).lower()
         return str(value)
+
+    def _value_text(self, value: Any) -> Text:
+        """`_format_value` as `Text`, without interpreting markup in the value itself."""
+        formatted = self._format_value(value)
+        if value is None or isinstance(value, (bool, list, dict)):
+            return Text.from_markup(formatted)
+        return Text(formatted)
 
     def _render_table(self, data: Union[Dict, List], schema: str = "") -> None:
         """Render as Rich table with smart column selection."""
@@ -679,7 +690,7 @@ class OutputManager:
 
         # Add rows
         for item in data:
-            row_values = [self._format_value(item.get(col)) for col in columns]
+            row_values = [self._value_text(item.get(col)) for col in columns]
             table.add_row(*row_values)
 
         self.console.print(table)
@@ -709,7 +720,8 @@ class OutputManager:
             if formatted in ["[dim]...[/dim]"]:
                 continue
 
-            self.console.print(f"[bold]{key_label}:[/bold] {formatted}")
+            line = Text.assemble((f"{key_label}:", "bold"), " ", self._value_text(value))
+            self.console.print(self.console.highlighter(line))
 
     def _render_list(self, data: Union[Dict, List], schema: str = "") -> None:
         """Render as one-item-per-line list."""
@@ -720,10 +732,8 @@ class OutputManager:
         if isinstance(data, dict):
             name = data.get("name") or data.get("display_name") or data.get("id", "Unknown")
             status = data.get("status", "")
-            if status:
-                self.console.print(f"{name} ({self._format_value(status)})")
-            else:
-                self.console.print(f"{name}")
+            suffix = f" ({self._value_text(status).plain})" if status else ""
+            _print_line(self.console, f"{name}{suffix}")
             return
 
         # For list, show each item on its own line
@@ -740,13 +750,13 @@ class OutputManager:
 
                 parts = [str(name)]
                 if status:
-                    parts.append(f"({self._format_value(status)})")
+                    parts.append(f"({self._value_text(status).plain})")
                 if ip:
-                    parts.append(f"[dim]{ip}[/dim]")
+                    parts.append(str(ip))
 
-                self.console.print(" ".join(parts))
+                _print_line(self.console, " ".join(parts))
             else:
-                self.console.print(str(item))
+                _print_line(self.console, str(item))
 
 
 # Standard table definitions for common resources
