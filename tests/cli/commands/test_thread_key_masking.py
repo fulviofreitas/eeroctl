@@ -6,7 +6,7 @@ import pytest
 from click.testing import CliRunner
 
 from eeroctl.const import MASKED_VALUE
-from eeroctl.formatting.generic import mask_secrets
+from eeroctl.formatting.generic import mask_secrets, mask_thread_secrets
 from eeroctl.main import cli
 
 SECRET_FIELDS = [
@@ -22,6 +22,9 @@ RESPONSE = {
     "data": {
         **{name: f"SENTINEL-{name}" for name in SECRET_FIELDS},
         "nested": {"network_key": "SENTINEL-nested"},
+        "credentials": [{"network_name": "n", "value": "SENTINEL-c"}, "SENTINEL-c"],
+        "active_dataset": {"hex": "SENTINEL-d"},
+        "networkKey": "SENTINEL-camel",
         "pending_operational_dataset": None,
         "name": "HomeThread",
         "channel": 15,
@@ -45,7 +48,7 @@ def test_thread_show_masks_keys(fmt: str):
 
     assert result.exit_code == 0, result.output
     assert "SENTINEL" not in result.output
-    assert result.stdout.count(MASKED_VALUE) == len(SECRET_FIELDS) + 1
+    assert result.stdout.count(MASKED_VALUE) == len(SECRET_FIELDS) + 6
     assert "HomeThread" in result.stdout
     assert "15" in result.stdout
 
@@ -58,3 +61,4 @@ def test_thread_keys_are_masked_in_other_payloads():
 def test_flags_are_not_masked():
     data = {"enable_credential_syncing": True, "network_key_present": True}
     assert mask_secrets(data) == data
+    assert mask_thread_secrets(data) == data

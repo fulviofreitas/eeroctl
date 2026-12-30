@@ -33,7 +33,7 @@ rather than calling `render_generic` directly from `commands/`, so the
 schema string lives in exactly one place per command.
 """
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from ..const import GENERIC_RENDER_SENSITIVE_KEY_PATTERNS, MASKED_VALUE
 from ..context import EeroCliContext
@@ -59,18 +59,17 @@ _SECRET_KEY_NAMES = (
     "operational_dataset",
 )
 
-# The Thread response is undocumented and mostly key material, so its fields
-# are matched more broadly than in other payloads.
-THREAD_SECRET_KEY_NAMES = ("key", "credential", "credentials", "dataset", "tlvs")
+# Matched anywhere in a key name by `mask_thread_secrets`.
+_THREAD_SECRET_KEY_PATTERNS = ("key", "pskc", "credential", "dataset", "tlv", "secret", "password")
 
 
-def _is_secret_key(key: Any, extra_names: Tuple[str, ...] = ()) -> bool:
+def _is_secret_key(key: Any) -> bool:
     """Whether *key* names a password, token, or secret."""
     name = str(key).lower().replace("-", "_")
-    return any(name == s or name.endswith(f"_{s}") for s in _SECRET_KEY_NAMES + extra_names)
+    return any(name == s or name.endswith(f"_{s}") for s in _SECRET_KEY_NAMES)
 
 
-def mask_secrets(data: Any, extra_names: Tuple[str, ...] = ()) -> Any:
+def mask_secrets(data: Any) -> Any:
     """Recursively mask passwords, tokens, and secrets, for output in any format.
 
     Unlike `redact_sensitive`, this matches key names narrowly and only
@@ -81,25 +80,54 @@ def mask_secrets(data: Any, extra_names: Tuple[str, ...] = ()) -> Any:
 
     Args:
         data: The payload to mask (typically a dict, any JSON-ish shape).
-        extra_names: Key names to mask in addition to `_SECRET_KEY_NAMES`.
 
     Returns:
         A masked copy; *data* itself is never mutated.
     """
     if isinstance(data, list):
-        return [mask_secrets(item, extra_names) for item in data]
+        return [mask_secrets(item) for item in data]
     if not isinstance(data, dict):
         return data
 
     masked: Dict[Any, Any] = {}
     for key, value in data.items():
         if key == "resources" and isinstance(value, dict):
-            masked[key] = {k: mask_secrets(v, extra_names) for k, v in value.items()}
-        elif _is_secret_key(key, extra_names) and (value is None or isinstance(value, str)):
+            masked[key] = {k: mask_secrets(v) for k, v in value.items()}
+        elif _is_secret_key(key) and (value is None or isinstance(value, str)):
             masked[key] = MASKED_VALUE if value else None
         else:
-            masked[key] = mask_secrets(value, extra_names)
+            masked[key] = mask_secrets(value)
     return masked
+
+
+def mask_thread_secrets(data: Any, *, _secret: bool = False) -> Any:
+    """Recursively mask keys and credentials in a Thread settings response.
+
+    The response is undocumented and mostly key material, so this is broader
+    than `mask_secrets`: it matches parts of key names, and masks every value
+    nested under a match. Booleans are kept, because they are flags such as
+    `enable_credential_syncing`.
+
+    Args:
+        data: The payload to mask.
+
+    Returns:
+        A masked copy; *data* itself is never mutated.
+    """
+    if isinstance(data, dict):
+        return {
+            key: mask_thread_secrets(
+                value,
+                _secret=_secret
+                or any(pattern in str(key).lower() for pattern in _THREAD_SECRET_KEY_PATTERNS),
+            )
+            for key, value in data.items()
+        }
+    if isinstance(data, list):
+        return [mask_thread_secrets(item, _secret=_secret) for item in data]
+    if not _secret or isinstance(data, bool):
+        return data
+    return None if data in (None, "") else MASKED_VALUE
 
 
 def contains_masked_secret(data: Any) -> bool:
