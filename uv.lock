@@ -394,21 +394,21 @@ wheels = [
 
 [[package]]
 name = "eero-api"
-version = "8.5.3"
+version = "8.5.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "keyring" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b6/fa/8be0a79c8778cb12e75c9274cda4c1f35db82d34d606ddf3fff8c3afc546/eero_api-8.5.3.tar.gz", hash = "sha256:62db8109c858fc39836fdd48fe1bc349f5d42c8186f63a8b7bbe4f8b548c9d2f", size = 166219, upload-time = "2026-12-03T22:44:29.096Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/68/d7/06c57824b533f74da43fc1a20758ded4742b90c6122300b87178c8486fb3/eero_api-8.5.5.tar.gz", hash = "sha256:0385b05b42ed20f786ac43e92e2a18b6f95ce0e0bd24534f92574c9dbbea5322", size = 166983, upload-time = "2026-12-30T07:01:33.157Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/40/84/c2f918b3b5edc095a62ca450d37ed6aa66655f8a10f86735587a9d770d5f/eero_api-8.5.3-py3-none-any.whl", hash = "sha256:72355ef2e2b402c66d3e15d59306a20521f0e70fc97aa1cda4eb6a067c352f59", size = 196586, upload-time = "2026-12-03T22:44:27.846Z" },
+    { url = "https://files.pythonhosted.org/packages/78/32/ecf1f418b37acb98219643592c49bcac15c2028c7dbf62a9e5882a21b86b/eero_api-8.5.5-py3-none-any.whl", hash = "sha256:f332a12391b7605ca437f2ab8ce7d394a556ec74c183161838a2901e67b0dc90", size = 197076, upload-time = "2026-12-30T07:01:31.872Z" },
 ]
 
 [[package]]
 name = "eeroctl"
-version = "3.7.0"
+version = "3.8.4"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
@@ -432,7 +432,7 @@ dev = [
 requires-dist = [
     { name = "black", marker = "extra == 'dev'", specifier = ">=23.0.0" },
     { name = "click", specifier = ">=8.0.0" },
-    { name = "eero-api", specifier = "==8.5.3" },
+    { name = "eero-api", specifier = "==8.5.5" },
     { name = "isort", marker = "extra == 'dev'", specifier = ">=5.12.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0.0" },
