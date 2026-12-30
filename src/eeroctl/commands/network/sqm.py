@@ -64,8 +64,8 @@ def sqm_show(ctx: click.Context) -> None:
             # boolean `sqm` -- never guessed as disabled.
             sqm_data = {"enabled": _sqm_state(raw_sqm)}
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(sqm_data, "eero.network.sqm.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(sqm_data, "eero.network.sqm.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(sqm_data, "eero.network.sqm.show/v1")
             else:

@@ -89,8 +89,7 @@ Lists the port-forwarding rules. The default output is a `Port Forwards` table w
 Name, External Port, Internal IP, Internal Port, and Protocol; if there are none, it prints
 `No port forwards configured` and exits with code 0. `--output json` and `yaml` print the API
 response in the standard envelope (the rules are under `.data.data`, inside the API's own response
-object). With no rules, `text` also prints that response instead of the message. Otherwise, every
-other format prints the table.
+object), and `text` prints it as `key: value` lines. `list` prints the table.
 
 This command has no local options. To choose the network or output format, put the global options
 before the command path.
@@ -112,8 +111,8 @@ whose ID matches `FORWARD_ID` exactly. If none matches, it prints
 at all, which is reported as not found rather than as a usage error.
 
 The default output is a panel titled `Port Forward: FORWARD_ID` with one `key: value` line per
-field. `--output json` prints the rule in the standard envelope, and `--output list` prints
-`key: value` lines; `yaml` and `text` print the same panel as `table`.
+field. `--output json` and `yaml` print the rule in the standard envelope, and `list` and `text`
+print `key: value` lines.
 
 This command has no local options. To choose the network or output format, put the global options
 before the command path.
@@ -161,9 +160,8 @@ eero network forwards update YOUR-FORWARD-ID --config-json '{"internal_ip": "192
 
 ## Output formats
 
-`eero network forwards list` honors only `json`, and `eero network forwards show` honors `json` and
-`list`; both take the global `--output` before the command path, and other formats print the table
-or panel.
+`eero network forwards show` honors every format. `eero network forwards list` honors `json`,
+`yaml`, and `text`; `list` prints the table. Both take the global `--output` before the command path.
 
 | Command | `schema` |
 |---|---|

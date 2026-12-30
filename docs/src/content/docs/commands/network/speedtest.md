@@ -54,10 +54,10 @@ Starts a new speed test on the network. The command doesn't ask for confirmation
 wait for the test to finish: the API accepts the request and runs the test in the background. In
 the default output it prints
 ``Speed test started; results in ~1 min via `eero network speedtest history --limit 1` ``.
-With `--output json`, it prints the envelope instead, with an empty `data` object.
+With `--output json` or `yaml`, it prints the envelope instead, with an empty `data` object.
 
 This command has no local options. To target a network other than your preferred one, or to
-request JSON, put the global options before the command path.
+request JSON or YAML, put the global options before the command path.
 
 ```console title="Synopsis"
 eero network speedtest run [OPTIONS]
@@ -82,8 +82,7 @@ the network has no results yet, the command exits with code 0: table output prin
 and `list` and `text` print nothing.
 
 This command has no local options; put `--network-id` or `--output` before the command path.
-It recognizes `json` and `yaml` (envelope with the raw result) and `list` (key/value lines). Any
-other format, including `text`, shows the default panel when there is a result.
+`json` and `yaml` print the envelope with the raw result, and `list` and `text` print key/value lines.
 
 ```console title="Synopsis"
 eero network speedtest show [OPTIONS]
@@ -99,8 +98,8 @@ eero --output json network speedtest show | jq '.data.down.value'
 | Command | `--output` support | `schema` |
 |---|---|---|
 | `eero network speedtest history` | All formats, local or global option | `eero.network.speedtest.history/v1` |
-| `eero network speedtest show` | Global option only; `json`, `yaml`, and `list` are honored, other values show the panel; with no results, `text` is honored too | `eero.network.speedtest.show/v1` |
-| `eero network speedtest run` | Global option only; only `json` is honored, other values print the status line | `eero.network.speedtest.run/v1` |
+| `eero network speedtest show` | All formats, global option only | `eero.network.speedtest.show/v1` |
+| `eero network speedtest run` | Global option only; `json` and `yaml` are honored, other values print the status line | `eero.network.speedtest.run/v1` |
 
 See [Output formats](/reference/output-formats/).
 

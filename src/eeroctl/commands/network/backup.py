@@ -91,8 +91,8 @@ def backup_show(ctx: click.Context) -> None:
 
             backup_data = extract_data(raw_backup) if isinstance(raw_backup, dict) else {}
 
-            if cli_ctx.is_json_output():
-                renderer.render_json(backup_data, "eero.network.backup.show/v1")
+            if cli_ctx.is_structured_output():
+                cli_ctx.render_structured(backup_data, "eero.network.backup.show/v1")
             elif cli_ctx.is_list_output():
                 renderer.render_text(backup_data, "eero.network.backup.show/v1")
             else:

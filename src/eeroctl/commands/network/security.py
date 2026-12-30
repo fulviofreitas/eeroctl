@@ -86,20 +86,20 @@ def security_show(ctx: click.Context) -> None:
             sec_data = extract_data(raw_security) if isinstance(raw_security, dict) else {}
             extras = extract_network_security_extras(extract_network(raw_network))
 
-            if cli_ctx.is_json_output():
-                # json is the user's explicit opt-in to the raw payload (see
+            if cli_ctx.is_json_output() or cli_ctx.is_yaml_output():
+                # json/yaml is the user's explicit opt-in to the raw payload (see
                 # formatting/generic.py); only passwords are masked here.
-                renderer.render_json(
+                cli_ctx.render_structured(
                     mask_secrets({**sec_data, **extras}), "eero.network.security.show/v1"
                 )
-            elif cli_ctx.is_list_output():
+            elif cli_ctx.is_list_output() or cli_ctx.is_text_output():
                 # `ddns` may carry a provider username/token (migration plan
                 # §4, `network security show` (extend) row); this bespoke
                 # render_text call bypasses the generic renderer, so redact
-                # extras the same way it would.
-                safe_extras = redact_sensitive(extras)
+                # the same way it would. `sec_data` is the full network record.
                 renderer.render_text(
-                    {**mask_secrets(sec_data), **safe_extras}, "eero.network.security.show/v1"
+                    redact_sensitive(mask_secrets({**sec_data, **extras})),
+                    "eero.network.security.show/v1",
                 )
             else:
                 table = Table(title="Security Settings")
@@ -120,7 +120,7 @@ def security_show(ctx: click.Context) -> None:
 
                 console.print(table)
 
-                safe_extras = redact_sensitive(extras)
+                safe_extras = redact_sensitive(mask_secrets(extras))
                 extras_table = Table(title="Extended Security Settings")
                 extras_table.add_column("Field", style="cyan")
                 extras_table.add_column("Value")

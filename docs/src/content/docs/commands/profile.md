@@ -668,13 +668,10 @@ These commands honor `--output`:
 | `eero profile show` | all | `eero.profile.show/v1` |
 | `eero profile create` | all | `eero.profile.create/v1` |
 | `eero profile dns filters show` | all | `eero.profile.dns.filters.show/v1` |
-| `eero profile apps list` | `json`, `yaml`, `list`, `table` | `eero.profile.apps.list/v1` |
-| `eero profile schedule show` | `json`, `list`, `table` | `eero.profile.schedule.show/v1` |
+| `eero profile apps list` | all | `eero.profile.apps.list/v1` |
+| `eero profile schedule show` | all | `eero.profile.schedule.show/v1` |
 
-`eero profile apps list` prints the standard envelope with `--output yaml`. `eero profile schedule
-show` accepts `--output yaml` but prints the default human-readable view instead. Both do the same
-with `--output text`. With `--output list`, they print `key: value` text. The exception is a profile
-with no blocked apps: `apps list` then prints the structured result for `text` too.
+With `--output list` or `text`, `apps list` and `schedule show` print `key: value` text.
 
 The other commands (`apps block|unblock`, `delete`, `devices set`, `dns allow|block`,
 `dns filters set`, `pause`, `unpause`, `rename`, `schedule clear|delete|set|update`) don't take a

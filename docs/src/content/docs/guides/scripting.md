@@ -25,7 +25,7 @@ export EEROCTL_OUTPUT=json
 
 ## Read the JSON envelope
 
-JSON and YAML output use the same envelope. A few commands implement only `json`, so prefer it in scripts; see [Output formats](/reference/output-formats/#json-and-yaml).
+JSON and YAML output use the same envelope. See [Output formats](/reference/output-formats/#json-and-yaml).
 
 The envelope looks like this:
 
@@ -86,7 +86,7 @@ jq -e '.schema == "eero.network.list/v1"' <<<"$out" > /dev/null || exit 1
 ```
 
 :::note[Empty results]
-In `json`, and in `yaml` where the command supports it, a read with no results still prints the envelope, with empty or `null` `data`. For example, `eero -o json device list` returns `"data": []`.
+In `json` and `yaml`, a read with no results still prints the envelope, with empty or `null` `data`. For example, `eero -o json device list` returns `"data": []`.
 :::
 
 ## Use exit codes

@@ -101,15 +101,6 @@ The data rendered as `Key: value` lines:
 
 The envelope, pretty-printed. JSON uses two-space indentation. YAML keeps the key order of the envelope. A read with no results still prints the envelope, usually with empty or `null` `data`. Some commands keep the empty list further down: for example, `eero network forwards list` in `data.data`, and `eero profile apps list` in `data.blocked_apps`.
 
-Some `show` commands, and `eero network dhcp leases`, implement only `json`. With `yaml` they print the table view, not an envelope:
-
-- `eero eero led show`, `eero eero nightlight show`, `eero eero updates show`
-- `eero network backup show`, `eero network dhcp leases`, `eero network forwards show`, `eero network premium`, `eero network security show`, `eero network sqm show`
-- `eero network speedtest run`
-- `eero profile schedule show`
-
-Use `json` for these.
-
 In `list` and `text` output, an empty result can print nothing, a message such as `No port forwards configured`, or the empty fields, depending on the command. Don't rely on empty output to detect an empty result; use `json` and check the list in `data`.
 
 ## Redaction
