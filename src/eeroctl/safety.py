@@ -25,6 +25,7 @@ import click
 from rich.console import Console
 from rich.prompt import Confirm, Prompt
 
+from .console import EeroConsole
 from .const import MASKED_VALUE
 from .exit_codes import ExitCode
 
@@ -148,7 +149,7 @@ def require_confirmation(
         ctx = SafetyContext()
 
     if console is None:
-        console = Console(stderr=True)
+        console = EeroConsole(stderr=True)
 
     # Dry run always prints and returns False
     if ctx.dry_run:
@@ -369,7 +370,7 @@ def require_write_confirmation(
     if ctx is None:
         ctx = SafetyContext()
     if console is None:
-        console = Console(stderr=True)
+        console = EeroConsole(stderr=True)
 
     if spec.reboots == "mesh":
         console.print(f"[bold yellow]Warning:[/bold yellow] {MESH_REBOOT_WARNING}")

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Union
 from rich.panel import Panel
 from rich.table import Table
 
+from ..console import escape_data
 from ..transformers.profile import normalize_profile
 from .base import (
     DetailLevel,
@@ -40,6 +41,7 @@ def create_profiles_table(profiles: List[Dict[str, Any]]) -> Table:
 
     for profile in profiles:
         p = normalize_profile(profile) if "_raw" not in profile else profile
+        p = escape_data(p)
 
         paused = "[red]Yes[/red]" if p.get("paused") else "[green]No[/green]"
         schedule = "[green]Yes[/green]" if p.get("schedule_enabled") else "[dim]No[/dim]"
@@ -72,7 +74,7 @@ def create_profile_devices_table(devices: List[Dict[str, Any]]) -> Table:
     table.add_column("IP", style="green")
     table.add_column("Connected", style="magenta")
 
-    for device in devices:
+    for device in escape_data(devices):
         name = (
             device.get("nickname")
             or device.get("hostname")
@@ -269,6 +271,7 @@ def print_profile_details(
         else:
             p = normalize_profile(vars(profile))
 
+    p = escape_data(p)
     extensive = detail_level == "full"
 
     # Basic info panel (always shown)

@@ -21,6 +21,7 @@ import click
 from eero import EeroClient
 from rich.table import Table
 
+from ...console import escape_data
 from ...const import CONNECTION_MODES, DHCP_MODES
 from ...context import get_cli_context
 from ...exit_codes import ExitCode
@@ -124,7 +125,7 @@ def dhcp_reservations(ctx: click.Context) -> None:
                 table.add_column("IP", style="green")
                 table.add_column("Description", style="cyan")
 
-                for res in reservations:
+                for res in escape_data(reservations):
                     table.add_row(
                         res.get("mac") or "",
                         res.get("ip") or "",
@@ -173,7 +174,7 @@ def dhcp_leases(ctx: click.Context) -> None:
                 table.add_column("Hostname", style="cyan")
                 table.add_column("Name", style="blue")
 
-                for d in normalized:
+                for d in escape_data(normalized):
                     if d.get("ip") or d.get("ipv4"):
                         table.add_row(
                             d.get("ip") or d.get("ipv4") or "",

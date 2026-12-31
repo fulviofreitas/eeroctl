@@ -21,6 +21,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from .console import EeroConsole, render_markup
+
 
 class OutputFormat(str, Enum):
     """Output format options."""
@@ -111,7 +113,7 @@ class OutputContext:
     def console(self) -> Console:
         """Get the main console for stdout."""
         if self._console is None:
-            self._console = Console(
+            self._console = EeroConsole(
                 no_color=self.no_color,
                 force_terminal=None if not self.no_color else False,
             )
@@ -121,7 +123,7 @@ class OutputContext:
     def err_console(self) -> Console:
         """Get the error console for stderr."""
         if self._err_console is None:
-            self._err_console = Console(
+            self._err_console = EeroConsole(
                 stderr=True,
                 no_color=self.no_color,
                 force_terminal=None if not self.no_color else False,
@@ -412,7 +414,7 @@ class OutputRenderer:
             title: Panel title
             border_style: Border color/style
         """
-        panel = Panel(content, title=title, border_style=border_style)
+        panel = Panel(content, title=render_markup(title), border_style=border_style)
         self.ctx.console.print(panel)
 
     def render_error(self, message: str, hint: Optional[str] = None) -> None:
@@ -504,7 +506,7 @@ class OutputManager:
 
     def __init__(self, console: Console):
         self.console = console
-        self._err_console = Console(stderr=True)
+        self._err_console = EeroConsole(stderr=True)
 
     def render(
         self,

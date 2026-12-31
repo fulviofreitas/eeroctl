@@ -15,6 +15,7 @@ import click
 from eero import EeroClient
 from rich.panel import Panel
 
+from ...console import escape_data
 from ...context import get_cli_context
 from ...exit_codes import ExitCode
 from ...options import apply_options, force_option, network_option
@@ -58,6 +59,7 @@ def updates_show(ctx: click.Context) -> None:
             elif cli_ctx.is_list_output():
                 renderer.render_text(updates, "eero.eero.updates.show/v1")
             else:
+                updates = escape_data(updates)
                 has_update = updates.get("has_update", False)
                 target = updates.get("target_firmware", "N/A")
 

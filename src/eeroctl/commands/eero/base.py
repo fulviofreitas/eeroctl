@@ -16,6 +16,7 @@ from eero import EeroClient
 from eero.exceptions import EeroNotFoundException
 from rich.table import Table
 
+from ...console import escape_data
 from ...const import PORT_ACTIONS
 from ...context import ensure_cli_context
 from ...exit_codes import ExitCode
@@ -164,7 +165,7 @@ def eero_list(ctx: click.Context, output: Optional[str], network_id: Optional[st
                 table.add_column("Role")
                 table.add_column("Connection", style="magenta")
 
-                for e in normalized:
+                for e in escape_data(normalized):
                     status = e.get("status", "unknown")
                     status_color = "green" if status == "green" else "red"
                     role = "Gateway" if e.get("is_gateway") else "Leaf"

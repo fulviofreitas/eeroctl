@@ -27,6 +27,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from ..console import escape_data
 from ..context import EeroCliContext, ensure_cli_context
 from ..days import DAY_ALIASES, canonical_days
 from ..exit_codes import ExitCode
@@ -329,7 +330,7 @@ def profile_list(ctx: click.Context, output: Optional[str], network_id: Optional
                 table.add_column("Premium")
                 table.add_column("Devices", justify="right")
 
-                for p in normalized:
+                for p in escape_data(normalized):
                     if p.get("paused"):
                         status = "[red]Paused[/red]"
                     else:
@@ -816,7 +817,7 @@ def apps_list(
                 else:
                     console.print(f"[bold]Blocked Applications ({len(apps)}):[/bold]")
                     for app in apps:
-                        console.print(f"  • {app}")
+                        console.print(f"  • {escape_data(app)}")
 
         await run_with_client(get_apps)
 
@@ -1040,7 +1041,7 @@ def schedule_show(
                     content = "[dim]No schedules set[/dim]"
                 else:
                     lines = []
-                    for i, pause in enumerate(schedules, 1):
+                    for i, pause in enumerate(escape_data(schedules), 1):
                         name = pause.get("name", "?")
                         days = ", ".join(_day_key(pause.get("days")))
                         start = pause.get("start", "?")
@@ -1923,7 +1924,8 @@ def profile_dns_filters_show(
             elif cli_ctx.is_list_output():
                 cli_ctx.renderer.render_text(view, schema)
             else:
-                table = Table(title=f"Content Filters: {target.get('name') or profile_identifier}")
+                filter_owner = escape_data(target.get("name") or profile_identifier)
+                table = Table(title=f"Content Filters: {filter_owner}")
                 table.add_column("Flag", style="cyan")
                 table.add_column("State")
                 for flag in CONTENT_FILTER_FLAGS:

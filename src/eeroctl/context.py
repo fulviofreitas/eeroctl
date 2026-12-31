@@ -13,6 +13,7 @@ import click
 from eero import EeroClient
 from rich.console import Console
 
+from .console import EeroConsole, render_markup
 from .output import DetailLevel, OutputContext, OutputFormat, OutputManager, OutputRenderer
 
 if TYPE_CHECKING:
@@ -25,8 +26,8 @@ class EeroCliContext:
 
     # Core components
     client: Optional[EeroClient] = None
-    console: Console = field(default_factory=Console)
-    err_console: Console = field(default_factory=partial(Console, stderr=True))
+    console: Console = field(default_factory=EeroConsole)
+    err_console: Console = field(default_factory=partial(EeroConsole, stderr=True))
     output_manager: Optional[OutputManager] = None
 
     # Network selection
@@ -159,7 +160,7 @@ class EeroCliContext:
             Status context manager or nullcontext
         """
         if self.output_format == "table":
-            return self.console.status(message)
+            return self.console.status(render_markup(message))
         return nullcontext()
 
     def render_structured(self, data: Any, schema: str) -> None:
@@ -318,7 +319,7 @@ def create_cli_context(
     Returns:
         A configured EeroCliContext instance.
     """
-    console = Console(force_terminal=not no_color, no_color=no_color, quiet=quiet)
+    console = EeroConsole(force_terminal=not no_color, no_color=no_color, quiet=quiet)
 
     return EeroCliContext(
         client=None,  # Will be initialized later

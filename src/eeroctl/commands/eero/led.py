@@ -16,6 +16,7 @@ import click
 from eero import EeroClient
 from rich.panel import Panel
 
+from ...console import escape_data
 from ...context import EeroCliContext, get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
@@ -74,6 +75,7 @@ def led_show(ctx: click.Context, eero_identifier: str) -> None:
             elif cli_ctx.is_list_output():
                 renderer.render_text(led_data, "eero.eero.led.show/v1")
             else:
+                led_data = escape_data(led_data)
                 led_on = led_data.get("led_on", False)
                 brightness = led_data.get("led_brightness", 100)
 

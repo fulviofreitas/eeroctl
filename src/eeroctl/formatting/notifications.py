@@ -11,6 +11,7 @@ from typing import Any, Optional
 from rich.panel import Panel
 from rich.table import Table
 
+from ..console import escape_data
 from ..context import EeroCliContext
 from .base import field_bool, format_bool
 from .generic import render_generic, render_generic_with_cursor
@@ -37,7 +38,7 @@ def print_notification_settings(cli_ctx: EeroCliContext, data: Any) -> None:
     table.add_column("Event", style="cyan")
     table.add_column("Enabled", justify="center")
     for event_key in sorted(data):
-        table.add_row(event_key, format_bool(bool(data[event_key])))
+        table.add_row(escape_data(event_key), format_bool(bool(data[event_key])))
     cli_ctx.console.print(table)
 
 

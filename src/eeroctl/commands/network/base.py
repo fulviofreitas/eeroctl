@@ -21,6 +21,7 @@ from eero.exceptions import EeroException
 from rich.panel import Panel
 from rich.table import Table
 
+from ...console import escape_data
 from ...context import ensure_cli_context, get_cli_context
 from ...exit_codes import ExitCode
 from ...formatting.generic import mask_secrets, redact_sensitive
@@ -163,7 +164,7 @@ def network_list(ctx: click.Context, output: Optional[str]) -> None:
                 table.add_column("Public IP", style="blue")
                 table.add_column("ISP", style="magenta")
 
-                for n in normalized:
+                for n in escape_data(normalized):
                     status = n.get("status", "unknown")
                     if "online" in status.lower() or "connected" in status.lower():
                         status_display = f"[green]{status}[/green]"
@@ -383,9 +384,11 @@ def network_premium(ctx: click.Context, output: Optional[str], network_id: Optio
 
                 content = f"[bold]Eero Plus:[/bold] [{status_style}]{status_text}[/{status_style}]"
                 if "plan" in premium_data:
-                    content += f"\n[bold]Plan:[/bold] {premium_data['plan']}"
+                    content += f"\n[bold]Plan:[/bold] {escape_data(str(premium_data['plan']))}"
                 if "expires_at" in premium_data:
-                    content += f"\n[bold]Expires:[/bold] {premium_data['expires_at']}"
+                    content += (
+                        f"\n[bold]Expires:[/bold] {escape_data(str(premium_data['expires_at']))}"
+                    )
 
                 console.print(
                     Panel(

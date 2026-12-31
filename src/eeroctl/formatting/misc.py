@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 
 from rich.table import Table
 
+from ..console import escape_data
 from .base import build_panel, console, field
 
 # ==================== Speed Test Formatting ====================
@@ -19,6 +20,7 @@ def print_speedtest_results(result: dict) -> None:
     Args:
         result: Speed test result dictionary
     """
+    result = escape_data(result)
     download = result.get("down", {}).get("value", 0)
     upload = result.get("up", {}).get("value", 0)
     latency = result.get("latency", {}).get("value", 0)
@@ -55,7 +57,7 @@ def create_blacklist_table(blacklist_data: List[Dict[str, Any]]) -> Table:
     table.add_column("Eero Location", style="yellow")
     table.add_column("Last Active", style="magenta")
 
-    for device in blacklist_data:
+    for device in escape_data(blacklist_data):
         device_id = "Unknown"
         if device.get("url"):
             parts = device["url"].split("/")
