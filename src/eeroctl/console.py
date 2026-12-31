@@ -14,11 +14,10 @@ Two layers prevent that:
 """
 
 import re
-from typing import Any, Optional, Union
+from typing import Any
 
-from rich.console import Console, HighlighterType, JustifyMethod, OverflowMethod
+from rich.console import Console
 from rich.markup import render
-from rich.style import Style
 from rich.text import Text
 
 _COLORS = ("red", "green", "yellow", "blue", "magenta", "cyan")
@@ -94,7 +93,7 @@ def escape_data(data: Any) -> Any:
         return {escape_data(key): escape_data(value) for key, value in data.items()}
     if isinstance(data, list):
         return [escape_data(item) for item in data]
-    if type(data) is tuple:
+    if isinstance(data, tuple):
         return tuple(escape_data(item) for item in data)
     return data
 
@@ -107,28 +106,9 @@ class EeroConsole(Console):
         kwargs.setdefault("emoji", False)
         super().__init__(**kwargs)
 
-    def render_str(
-        self,
-        text: str,
-        *,
-        style: Union[str, Style] = "",
-        justify: Optional[JustifyMethod] = None,
-        overflow: Optional[OverflowMethod] = None,
-        emoji: Optional[bool] = None,
-        markup: Optional[bool] = None,
-        highlight: Optional[bool] = None,
-        highlighter: Optional[HighlighterType] = None,
-    ) -> Text:
+    def render_str(self, text: str, **kwargs: Any) -> Text:
         """Render *text*, which Rich calls for every printed string and table cell."""
+        markup = kwargs.get("markup")
         if markup or (markup is None and self._markup):
             text = _own_markup_only(text)
-        return super().render_str(
-            text,
-            style=style,
-            justify=justify,
-            overflow=overflow,
-            emoji=emoji,
-            markup=markup,
-            highlight=highlight,
-            highlighter=highlighter,
-        )
+        return super().render_str(text, **kwargs)

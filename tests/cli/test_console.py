@@ -25,6 +25,8 @@ from eeroctl.console import (
     escape_data,
     render_markup,
 )
+from eeroctl.context import EeroCliContext
+from eeroctl.formatting.base import build_panel
 from eeroctl.formatting.device import create_devices_table
 from eeroctl.formatting.eero import create_eeros_table
 from eeroctl.formatting.misc import create_blacklist_table
@@ -150,7 +152,7 @@ def _responses(name: str) -> dict:
         "get_premium_status": {"plan": name},
         "get_security_settings": {},
         "get_members": {"members": [{"name": name, "email": "a@example.com"}]},
-        "get_permissions": {"role": name, "capabilities": {name: True}},
+        "get_permissions": {"role": name, "permissions": {name: True}},
         "get_notification_settings": {name: True},
         "get_insights": {"series": [{"insight_type": name, "sum": 1, "values": []}]},
         "get_diagnostics": {},
@@ -308,14 +310,29 @@ def test_source_uses_only_known_paired_tags():
 
 def test_every_console_is_an_eero_console():
     """A plain `rich` console would interpret markup in names again."""
-    found = [
-        f"{path.relative_to(SRC)}:{node.lineno}"
-        for path in SRC.rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text()))
-        if (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Console")
-        or (isinstance(node, ast.keyword) and getattr(node.value, "id", None) == "Console")
-    ]
+    found = []
+    for path in SRC.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.Call):
+                continue
+            # `Console(...)`, and `partial(Console, ...)` or `default_factory=Console`.
+            used = [node.func, *node.args, *(keyword.value for keyword in node.keywords)]
+            if any(getattr(item, "id", None) == "Console" for item in used):
+                found.append(f"{path.relative_to(SRC)}:{node.lineno}")
     assert found == []
+
+
+def test_context_consoles_are_eero_consoles():
+    context = EeroCliContext()
+    assert isinstance(context.console, EeroConsole)
+    assert isinstance(context.err_console, EeroConsole)
+
+
+def test_panel_titles_are_literal():
+    """Rich would turn `:smile:` in a `str` title into an emoji."""
+    assert build_panel([], "Device: Lamp :smile: [/lab]").title.plain == (
+        "Device: Lamp :smile: [/lab]"
+    )
 
 
 def test_interpolated_panel_titles_are_rendered_by_eeroctl():
@@ -332,8 +349,6 @@ def test_interpolated_panel_titles_are_rendered_by_eeroctl():
 
 
 def test_status_message_is_literal():
-    from eeroctl.context import EeroCliContext
-
     status = EeroCliContext(output_format="table").status("Verifying [lab] [/x] :smile:...")
     assert status.status.plain == "Verifying [lab] [/x] :smile:..."
 
