@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.6](https://github.com/fulviofreitas/eeroctl/compare/v4.0.5...v4.0.6) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **output:** show names with brackets as they are in tables and messages ([#204](https://github.com/fulviofreitas/eeroctl/issues/204)) ([83e6899](https://github.com/fulviofreitas/eeroctl/commit/83e6899600ece600700b3d94d3e42ac0d62344d5))
+
 ## [4.0.5](https://github.com/fulviofreitas/eeroctl/compare/v4.0.4...v4.0.5) (2026-12-30)
 
 ### 🐛 Bug Fixes
