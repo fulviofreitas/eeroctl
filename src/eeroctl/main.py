@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Optional
 import click
 import eero
 from click.core import ParameterSource
-from rich.console import Console
 
 from .commands import (
     account_group,
@@ -26,6 +25,7 @@ from .commands import (
     profile_group,
     troubleshoot_group,
 )
+from .console import EeroConsole
 from .context import create_cli_context
 from .utils import (
     ensure_config,
@@ -271,7 +271,7 @@ def cli(
             force_source = "flag"
 
     # Create console
-    console = Console(force_terminal=not no_color, no_color=no_color, quiet=quiet)
+    console = EeroConsole(force_terminal=not no_color, no_color=no_color, quiet=quiet)
 
     # Determine output format and SDK constructor options:
     # flag > env (handled by Click via auto_envvar_prefix) > config > default

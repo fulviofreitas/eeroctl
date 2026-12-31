@@ -36,6 +36,7 @@ from eero import EeroClient
 from rich.panel import Panel
 from rich.table import Table
 
+from ...console import escape_data
 from ...context import EeroCliContext, get_cli_context
 from ...exit_codes import ExitCode
 from ...options import apply_options, force_option, network_option, output_option
@@ -301,6 +302,7 @@ def _dns_panel(view: Dict[str, Any]) -> Panel:
     Absent fields render as ``unknown`` rather than a plausible default. Showing
     "auto" for a field that was never read is what let the original bug survive.
     """
+    view = escape_data(view)
     dns: Dict[str, Any] = view.get("dns") or {}
     name_servers: Dict[str, Any] = safe_get(view, "ipv6", "name_servers", default={}) or {}
 
@@ -686,7 +688,7 @@ def dns_providers(ctx: click.Context, output: Optional[str], network_id: Optiona
             table.add_column("Name", style="cyan")
             table.add_column("IPv4")
             table.add_column("IPv6")
-            for entry in entries:
+            for entry in escape_data(entries):
                 table.add_row(
                     str(entry.get("name", "")),
                     ", ".join(_format_ip(ip) for ip in entry.get("ipv4") or []) or "-",

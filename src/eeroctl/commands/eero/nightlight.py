@@ -19,6 +19,7 @@ from eero import EeroClient
 from eero.exceptions import EeroFeatureUnavailableException
 from rich.panel import Panel
 
+from ...console import escape_data
 from ...context import EeroCliContext, get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import SafetyContext, SafetyError, get_write_spec, require_write_confirmation
@@ -90,6 +91,7 @@ def nightlight_show(ctx: click.Context, eero_identifier: str) -> None:
             elif cli_ctx.is_list_output():
                 renderer.render_text(nl_data, "eero.eero.nightlight.show/v1")
             else:
+                nl_data = escape_data(nl_data)
                 enabled = nl_data.get("enabled", False)
                 brightness = nl_data.get("brightness", 100)
                 schedule_enabled = nl_data.get("schedule_enabled", False)

@@ -36,6 +36,7 @@ from eero import EeroClient
 from eero.exceptions import EeroPremiumRequiredException
 from rich.table import Table
 
+from ..console import escape_data
 from ..context import ensure_cli_context
 from ..exit_codes import ExitCode
 from ..formatting.activity import (
@@ -167,7 +168,7 @@ async def activity_history(
     table.add_column("Sum", justify="right", style="green")
     table.add_column("Data Points", justify="right")
 
-    for entry in series:
+    for entry in escape_data(series):
         table.add_row(
             str(entry.get("insight_type", "")),
             str(entry.get("sum", 0)),
@@ -245,7 +246,7 @@ async def activity_categories(
     table.add_column("Sum", justify="right", style="green")
     table.add_column("Data Points", justify="right")
 
-    for entry in series:
+    for entry in escape_data(series):
         table.add_row(
             str(entry.get("insight_type", "")),
             str(entry.get("sum", 0)),

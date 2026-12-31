@@ -18,6 +18,7 @@ import click
 from eero import EeroClient
 from rich.panel import Panel
 
+from ...console import escape_data
 from ...context import get_cli_context
 from ...formatting.speedtest import print_speedtest_history
 from ...options import ISO8601_TIMESTAMP, apply_options, common_options
@@ -111,6 +112,7 @@ def speedtest_show(ctx: click.Context) -> None:
             elif cli_ctx.is_list_output():
                 renderer.render_text(speed_test, "eero.network.speedtest.show/v1")
             else:
+                speed_test = escape_data(speed_test)
                 download = speed_test.get("down", {}).get("value", 0)
                 upload = speed_test.get("up", {}).get("value", 0)
                 latency = speed_test.get("latency", {}).get("value", 0)

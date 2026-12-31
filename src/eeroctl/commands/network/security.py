@@ -21,6 +21,7 @@ import click
 from eero import EeroClient
 from rich.table import Table
 
+from ...console import escape_data
 from ...const import MLO_MODES
 from ...context import get_cli_context
 from ...formatting.wpa3 import print_fast_transition
@@ -125,7 +126,7 @@ def security_show(ctx: click.Context) -> None:
                 extras_table.add_column("Field", style="cyan")
                 extras_table.add_column("Value")
                 for key in ("mlo_mode", "passpoint", "proxied_nodes", "hide_5g", "ddns"):
-                    extras_table.add_row(key, str(safe_extras.get(key)))
+                    extras_table.add_row(key, escape_data(str(safe_extras.get(key))))
                 console.print(extras_table)
 
         await run_with_client(get_security)

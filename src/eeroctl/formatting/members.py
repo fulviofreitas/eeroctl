@@ -18,6 +18,7 @@ from typing import Any
 
 from rich.table import Table
 
+from ..console import escape_data
 from ..context import EeroCliContext
 from ..transformers.members import extract_members_list
 from .generic import render_generic
@@ -43,7 +44,7 @@ def print_members(cli_ctx: EeroCliContext, data: Any) -> None:
         table.add_column("Email")
         table.add_column("Role")
         table.add_column("Status")
-        for member in members:
+        for member in escape_data(members):
             table.add_row(
                 str(member.get("name") or member.get("display_name") or "-"),
                 str(member.get("email") or "-"),

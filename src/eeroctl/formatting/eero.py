@@ -10,6 +10,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from .._coercion import coerce_numeric
+from ..console import escape_data
 from ..context import EeroCliContext
 from ..transformers.eero import normalize_eero
 from .base import (
@@ -46,6 +47,7 @@ def create_eeros_table(eeros: List[Dict[str, Any]]) -> Table:
 
     for eero in eeros:
         e = normalize_eero(eero) if "_raw" not in eero else eero
+        e = escape_data(e)
 
         status = e.get("status", "unknown")
         status_text, status_style = format_eero_status(status)
@@ -481,6 +483,7 @@ def print_eero_details(
         else:
             e = normalize_eero(vars(eero))
 
+    e = escape_data(e)
     extensive = detail_level == "full"
 
     # Basic info panel (always shown)

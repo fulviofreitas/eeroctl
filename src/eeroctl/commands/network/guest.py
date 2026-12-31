@@ -17,6 +17,7 @@ import click
 from eero import EeroClient
 from rich.panel import Panel
 
+from ...console import escape_data
 from ...context import EeroCliContext, get_cli_context
 from ...exit_codes import ExitCode
 from ...safety import (
@@ -98,7 +99,7 @@ def guest_show(ctx: click.Context) -> None:
             else:
                 content = (
                     f"[bold]Enabled:[/bold] {'[green]Yes[/green]' if enabled else '[dim]No[/dim]'}\n"
-                    f"[bold]Name:[/bold] {name or 'N/A'}\n"
+                    f"[bold]Name:[/bold] {escape_data(name) or 'N/A'}\n"
                     f"[bold]Password:[/bold] {'********' if has_password else 'N/A'}"
                 )
                 console.print(Panel(content, title="Guest Network", border_style="blue"))

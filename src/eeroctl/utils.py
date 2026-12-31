@@ -15,11 +15,12 @@ from eero import EeroClient
 from eero.exceptions import EeroAuthenticationException, EeroException
 from rich.console import Console
 
+from .console import EeroConsole
 from .context import EeroCliContext
 from .exit_codes import ExitCode
 
 # Only ever prints error text, which belongs on stderr (3.0.0 output contract).
-err_console = Console(stderr=True)
+err_console = EeroConsole(stderr=True)
 
 logger = logging.getLogger("eeroctl")
 
@@ -742,7 +743,7 @@ async def write_if_changed(
             response is not a 2xx acceptance.
     """
     if console is None:
-        console = Console(stderr=True)
+        console = EeroConsole(stderr=True)
 
     current = await read()
     is_equal = compare(current, desired) if compare is not None else current == desired

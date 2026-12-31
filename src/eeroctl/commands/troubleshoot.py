@@ -17,6 +17,7 @@ from eero.exceptions import EeroException
 from rich.panel import Panel
 from rich.table import Table
 
+from ..console import escape_data
 from ..context import ensure_cli_context
 from ..exit_codes import ExitCode
 from ..options import apply_options, force_option, network_option, output_option
@@ -102,6 +103,7 @@ async def troubleshoot_connectivity(
         }
         cli_ctx.render_structured(data, "eero.troubleshoot.connectivity/v1")
     else:
+        network = escape_data(network)
         status = network.get("status", "unknown")
         if "online" in status.lower() or "connected" in status.lower():
             status_display = f"[green]{status}[/green]"
@@ -178,8 +180,8 @@ async def troubleshoot_ping(
     else:
         console.print(
             Panel(
-                f"[bold]Target:[/bold] {target}\n"
-                f"[bold]From:[/bold] {from_eero or 'gateway'}\n\n"
+                f"[bold]Target:[/bold] {escape_data(target)}\n"
+                f"[bold]From:[/bold] {escape_data(from_eero) or 'gateway'}\n\n"
                 "[dim]Ping results would appear here if API supports it.[/dim]\n"
                 "[dim]Use `eero troubleshoot doctor` for full diagnostics.[/dim]",
                 title="Ping",
@@ -240,8 +242,8 @@ async def troubleshoot_trace(
     else:
         console.print(
             Panel(
-                f"[bold]Target:[/bold] {target}\n"
-                f"[bold]From:[/bold] {from_eero or 'gateway'}\n\n"
+                f"[bold]Target:[/bold] {escape_data(target)}\n"
+                f"[bold]From:[/bold] {escape_data(from_eero) or 'gateway'}\n\n"
                 "[dim]Traceroute results would appear here if API supports it.[/dim]\n"
                 "[dim]Use `eero network routing` for routing information.[/dim]",
                 title="Traceroute",
@@ -380,7 +382,7 @@ def _build_doctor_table(checks: list[DoctorCheck]) -> Table:
     table.add_column("Status", justify="center")
     table.add_column("Details")
 
-    for name, status, message in checks:
+    for name, status, message in escape_data(checks):
         if status == "pass":
             status_display = "[green]✓ PASS[/green]"
         elif status == "fail":

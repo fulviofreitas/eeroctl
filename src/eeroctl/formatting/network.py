@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from rich.panel import Panel
 from rich.table import Table
 
+from ..console import escape_data
 from ..context import EeroCliContext
 from ..transformers.network import normalize_network
 from .base import (
@@ -46,6 +47,7 @@ def create_network_table(networks: List[Dict[str, Any]]) -> Table:
 
     for network in networks:
         net = normalize_network(network) if "_raw" not in network else network
+        net = escape_data(net)
         status_value = net.get("status", "unknown")
         display_status, status_style = format_network_status(status_value)
         created_at = net.get("created_at")
@@ -508,6 +510,7 @@ def print_network_details(
         else:
             net = normalize_network(vars(network))
 
+    net = escape_data(net)
     extensive = detail_level == "full"
 
     # Basic info panel (always shown)

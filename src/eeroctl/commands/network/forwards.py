@@ -18,6 +18,7 @@ from eero import EeroClient
 from rich.panel import Panel
 from rich.table import Table
 
+from ...console import escape_data, render_markup
 from ...context import get_cli_context
 from ...exit_codes import ExitCode
 from ...options import apply_options, force_option, network_option
@@ -91,7 +92,7 @@ def forwards_list(ctx: click.Context) -> None:
                 table.add_column("Internal Port")
                 table.add_column("Protocol")
 
-                for fwd in forwards:
+                for fwd in escape_data(forwards):
                     table.add_row(
                         str(fwd.get("id", "")),
                         fwd.get("name", ""),
@@ -152,9 +153,15 @@ def forwards_show(ctx: click.Context, forward_id: str) -> None:
             elif cli_ctx.is_list_output():
                 renderer.render_text(target, "eero.network.forwards.show/v1")
             else:
-                content = "\n".join(f"[bold]{k}:[/bold] {v}" for k, v in target.items())
+                content = "\n".join(
+                    f"[bold]{k}:[/bold] {escape_data(str(v))}" for k, v in target.items()
+                )
                 console.print(
-                    Panel(content, title=f"Port Forward: {forward_id}", border_style="blue")
+                    Panel(
+                        content,
+                        title=render_markup(f"Port Forward: {forward_id}"),
+                        border_style="blue",
+                    )
                 )
 
         await run_with_client(get_forward)

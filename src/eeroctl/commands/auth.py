@@ -23,6 +23,7 @@ from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
 from rich.table import Table
 
+from ..console import escape_data
 from ..const import KEYRING_ACCOUNT_NAME, KEYRING_SERVICE_NAME
 from ..context import EeroCliContext, ensure_cli_context, get_cli_context
 from ..exit_codes import ExitCode
@@ -667,7 +668,7 @@ def _render_status_list(report: _StatusReport) -> None:
 
 def _session_table(report: _StatusReport) -> Table:
     """The "Session Information" Rich table."""
-    session_info = report.session_info
+    session_info = escape_data(report.session_info)
     schema_version = session_info["schema_version"]
     table = Table(title="Session Information")
     table.add_column("Property", style="cyan")
@@ -675,7 +676,7 @@ def _session_table(report: _StatusReport) -> Table:
     table.add_row(
         "Status", _STATUS_MARKUP[_status_label(report.authenticated, report.session_valid)]
     )
-    table.add_row("Auth Method", f"[blue]{report.auth_method}[/blue]")
+    table.add_row("Auth Method", f"[blue]{escape_data(report.auth_method)}[/blue]")
     table.add_row("Credential Schema", str(schema_version) if schema_version is not None else "N/A")
     table.add_row(
         "Keyring Available",
@@ -691,6 +692,7 @@ def _session_table(report: _StatusReport) -> Table:
 
 def _account_table(account_data: _AccountData) -> Table:
     """The "Account Information" Rich table."""
+    account_data = escape_data(account_data)
     table = Table(title="Account Information")
     table.add_column("Property", style="cyan")
     table.add_column("Value")
@@ -711,7 +713,7 @@ def _users_table(users: list[_UserData]) -> Table:
     table.add_column("Email", style="cyan")
     table.add_column("Name")
     table.add_column("Role", style="magenta")
-    for u in users:
+    for u in escape_data(users):
         table.add_row(u["email"], u["name"] or "", u["role"])
     return table
 

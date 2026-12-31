@@ -6,13 +6,13 @@ used across all formatting modules.
 
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from rich.console import Console
 from rich.panel import Panel
 
+from ..console import EeroConsole, render_markup
 from ..const import EeroDeviceStatus
 
 # Create console for rich output
-console = Console()
+console = EeroConsole()
 
 # Type alias for detail level
 DetailLevel = Literal["brief", "full"]
@@ -137,7 +137,7 @@ def build_panel(lines: List[str], title: str, border_style: str = "blue") -> Pan
     """
     # Filter out None and empty lines
     content = "\n".join(line for line in lines if line)
-    return Panel(content, title=title, border_style=border_style)
+    return Panel(content, title=render_markup(title), border_style=border_style)
 
 
 def field(label: str, value: Any, default: str = "Unknown") -> str:

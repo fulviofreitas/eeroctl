@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Union
 from rich.panel import Panel
 from rich.table import Table
 
+from ..console import escape_data
 from ..transformers.device import normalize_device
 from .base import (
     DetailLevel,
@@ -47,6 +48,7 @@ def create_devices_table(devices: List[Dict[str, Any]]) -> Table:
 
     for device in devices:
         dev = normalize_device(device) if "_raw" not in device else device
+        dev = escape_data(dev)
 
         # Determine status
         if dev.get("connected"):
@@ -349,6 +351,7 @@ def print_device_details(
         else:
             dev = normalize_device(vars(device))
 
+    dev = escape_data(dev)
     extensive = detail_level == "full"
 
     # Basic info panel (always shown)

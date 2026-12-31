@@ -22,6 +22,7 @@ from eero import EeroClient
 from eero.exceptions import EeroNotFoundException
 from rich.table import Table
 
+from ..console import escape_data
 from ..context import EeroCliContext, ensure_cli_context
 from ..exit_codes import ExitCode
 from ..options import apply_options, common_options, force_option, network_option, output_option
@@ -153,7 +154,7 @@ def device_list(ctx: click.Context, output: Optional[str], network_id: Optional[
                 table.add_column("Type")
                 table.add_column("Connection")
 
-                for d in normalized:
+                for d in escape_data(normalized):
                     name = (
                         d.get("display_name") or d.get("hostname") or d.get("nickname") or "Unknown"
                     )
